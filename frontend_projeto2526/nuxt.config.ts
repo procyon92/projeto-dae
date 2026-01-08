@@ -9,5 +9,9 @@ export default defineNuxtConfig({
     }
   },
 
-  modules: ['@pinia/nuxt']
+  modules: ['@pinia/nuxt', '@nuxt/ui'],
+  css: ['~/assets/css/main.css'],
+  ui: {
+    colorMode: false  //false: desativar o modo escuro automático
+  }
 })
