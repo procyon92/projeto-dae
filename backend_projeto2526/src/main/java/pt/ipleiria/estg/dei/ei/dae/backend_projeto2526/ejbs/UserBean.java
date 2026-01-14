@@ -15,7 +15,7 @@ public class UserBean {
     @PersistenceContext
     private EntityManager em;
 
-    // REMOVIDO: @Inject private Hasher hasher; 
+    // REMOVIDO: @Inject private Hasher hasher;
     // O Hasher é uma classe utilitária com métodos estáticos, não se injeta.
 
     // 1. Criar Administrador
@@ -23,9 +23,9 @@ public class UserBean {
         if (exists(username)) {
             // TODO: Ficha 5 - Lançar MyEntityExistsException
             System.err.println("WARNING: User " + username + " already exists.");
-            return; 
+            return;
         }
-        
+
         // Hasher.hash é chamado estaticamente
         var administrador = new Administrador(username, Hasher.hash(password), name, email);
         em.persist(administrador);
@@ -37,7 +37,7 @@ public class UserBean {
             System.err.println("WARNING: User " + username + " already exists.");
             return;
         }
-        
+
         var colaborador = new Colaborador(username, Hasher.hash(password), name, email);
         em.persist(colaborador);
     }
@@ -48,7 +48,7 @@ public class UserBean {
             System.err.println("WARNING: User " + username + " already exists.");
             return;
         }
-        
+
         var responsavel = new Responsavel(username, Hasher.hash(password), name, email);
         em.persist(responsavel);
     }
@@ -71,10 +71,20 @@ public class UserBean {
 
     // Auxiliar para evitar repetição de código
     private boolean exists(String username) {
-        // Otimização: count é mais leve que trazer a entidade inteira se só queremos saber se existe
+        // Otimização: count é mais leve que trazer a entidade inteira se só queremos
+        // saber se existe
         Long count = em.createQuery("SELECT COUNT(u) FROM User u WHERE u.username = :username", Long.class)
-                       .setParameter("username", username)
-                       .getSingleResult();
+                .setParameter("username", username)
+                .getSingleResult();
         return count > 0;
+    }
+
+    public User authenticate(String username, String password) {
+        User user = find(username);
+        // Se o utilizador existe e a password (em texto limpo) coincide com o hash na BD
+        if (user != null && Hasher.verify(password, user.getPassword())) {
+            return user;
+        }
+        return null;
     }
 }
