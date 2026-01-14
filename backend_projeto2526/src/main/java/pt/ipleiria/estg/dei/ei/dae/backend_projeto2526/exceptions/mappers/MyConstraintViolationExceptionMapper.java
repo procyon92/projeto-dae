@@ -1,7 +1,7 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.mappers;
 
 // Import your custom exception
-import pt.ipleiria.estg.dei.ei.dae.academics.exceptions.MyConstraintViolationException;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyConstraintViolationException;
 
 import jakarta.json.Json;
 import jakarta.ws.rs.core.MediaType;
