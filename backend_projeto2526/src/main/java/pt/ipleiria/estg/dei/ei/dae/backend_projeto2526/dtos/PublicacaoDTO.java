@@ -12,12 +12,13 @@ public class PublicacaoDTO implements Serializable {
     private TipoPublicacao tipo;
     private boolean confidencial;
     private int numeroComentarios;
+    private String areaCientifica;
     private double ratingMedio;
     private int version;
 
     public PublicacaoDTO() {}
 
-    public PublicacaoDTO(Long id, String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, boolean confidencial, int numeroComentarios, double ratingMedia, int version) {
+    public PublicacaoDTO(Long id, String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, boolean confidencial, int numeroComentarios, double ratingMedio, String areaCientifica, int version) {
         this.id = id;
         this.titulo = titulo;
         this.dataPublicacao = dataPublicacao;
@@ -26,6 +27,7 @@ public class PublicacaoDTO implements Serializable {
         this.numeroComentarios = numeroComentarios;
         this.ratingMedio = ratingMedio;
         this.version = version;
+        this.areaCientifica = areaCientifica;
     }
 
     // Getters e Setters
@@ -45,4 +47,6 @@ public class PublicacaoDTO implements Serializable {
     public void setRatingMedio(double ratingMedio) { this.ratingMedio = ratingMedio; }
     public int getVersion() { return version; }
     public void setVersion(int version) { this.version = version; }
+    public String getAreaCientifica() { return areaCientifica; }
+    public void setAreaCientifica(String areaCientifica) { this.areaCientifica = areaCientifica; }
 }
