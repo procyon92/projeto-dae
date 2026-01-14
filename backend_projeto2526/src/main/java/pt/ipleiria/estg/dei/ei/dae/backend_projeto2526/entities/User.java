@@ -27,7 +27,10 @@ public abstract class User implements Serializable {
     @Email
     private String email;
 
-    // Ficha 5: Essencial para evitar conflitos de edição (Optimistic Locking)
+    // Novo campo para Soft Delete (Requisito: Suspender utilizadores)
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true; 
+
     @Version
     private long version;
 
@@ -39,9 +42,11 @@ public abstract class User implements Serializable {
         this.password = password;
         this.name = name;
         this.email = email;
+        this.active = true; // Por defeito, um utilizador criado está ativo
     }
 
-    // Getters e Setters
+    // --- Getters e Setters ---
+
     public String getUsername() {
         return username;
     }
@@ -72,6 +77,14 @@ public abstract class User implements Serializable {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public long getVersion() {
