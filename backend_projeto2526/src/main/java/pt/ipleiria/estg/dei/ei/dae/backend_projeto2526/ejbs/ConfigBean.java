@@ -14,7 +14,7 @@ public class ConfigBean {
     private static final Logger logger = Logger.getLogger(ConfigBean.class.getName());
 
     @Inject
-    private UserBean userBean;
+    private pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.UserBean userBean;
 
     @PostConstruct
     public void populateDB() {
