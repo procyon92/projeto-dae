@@ -1,5 +1,7 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos;
 
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -7,9 +9,9 @@ import java.util.List;
 public class PublicacaoDetailDTO extends PublicacaoDTO {
     private String resumo;
     private String palavrasChave;
-    private List<UserDTO> autores;
-    private List<TagsDTO> tags; // Faltava este!
-    private List<ComentarioDTO> comentarios; // Faltava este!
+    private List<String> autores;
+    private List<String> tags; // Faltava este!
+    private List<String> comentarios; // Faltava este!
 
     public PublicacaoDetailDTO() {
         super();
@@ -18,8 +20,8 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
         this.comentarios = new ArrayList<>();
     }
 
-    public PublicacaoDetailDTO(Long id, String titulo, LocalDate dataPublicacao, String tipo, boolean confidencial, int numeroComentarios, double ratingMedia, int version, String resumo, String palavrasChave) {
-        super(id, titulo, dataPublicacao, tipo, confidencial, numeroComentarios, ratingMedia, version);
+    public PublicacaoDetailDTO(Long id, String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, boolean confidencial, int numeroComentarios, double ratingMedia, int version, String resumo, String palavrasChave, String areaCientifica) {
+        super(id, titulo, dataPublicacao, tipo, confidencial, numeroComentarios, ratingMedia, areaCientifica, version);
         this.resumo = resumo;
         this.palavrasChave = palavrasChave;
         this.autores = new ArrayList<>();
@@ -32,10 +34,10 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
     public void setResumo(String resumo) { this.resumo = resumo; }
     public String getPalavrasChave() { return palavrasChave; }
     public void setPalavrasChave(String palavrasChave) { this.palavrasChave = palavrasChave; }
-    public List<UserDTO> getAutores() { return autores; }
-    public void setAutores(List<UserDTO> autores) { this.autores = autores; }
-    public List<TagDTO> getTags() { return tags; }
-    public void setTags(List<TagDTO> tags) { this.tags = tags; }
-    public List<ComentarioDTO> getComentarios() { return comentarios; }
-    public void setComentarios(List<ComentarioDTO> comentarios) { this.comentarios = comentarios; }
+    public List<String> getAutores() { return autores; }
+    public void setAutores(List<String> autores) { this.autores = autores; }
+    public List<String> getTags() { return tags; }
+    public void setTags(List<String> tags) { this.tags = tags; }
+    public List<String> getComentarios() { return comentarios; }
+    public void setComentarios(List<String> comentarios) { this.comentarios = comentarios; }
 }
