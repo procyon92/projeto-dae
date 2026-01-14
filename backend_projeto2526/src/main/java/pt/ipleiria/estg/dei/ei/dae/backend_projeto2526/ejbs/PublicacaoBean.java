@@ -1,0 +1,107 @@
+package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
+
+import jakarta.annotation.Resource;
+import jakarta.ejb.SessionContext;
+import jakarta.ejb.Stateless;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
+import java.time.LocalDate;
+import java.util.List;
+
+@Stateless
+public class PublicacaoBean {
+
+    @PersistenceContext
+    private EntityManager em;
+
+    @Resource
+    private SessionContext sessionContext;
+
+    // Criar uma nova publicação
+    public void create(String titulo, LocalDate data, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial) {
+        // Validação manual (Roadmap do Dono do Produto)
+        if (data.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("A data da publicação não pode ser futura.");
+        }
+
+        Publicacao publicacao = new Publicacao(titulo, data, tipo, resumo, palavrasChave, confidencial);
+        em.persist(publicacao);
+    }
+
+    // Procurar por ID
+    public Publicacao find(Long id) {
+        return em.find(Publicacao.class, id);
+    }
+
+    public void delete(Long id) throws SecurityException {
+        Publicacao publicacao = em.find(Publicacao.class, id);
+
+        if (publicacao == null) {
+            return; // Ou podes lançar uma exceção de "Não encontrado"
+        }
+
+        // 1. Quem está a tentar apagar?
+        String usernameLogado = sessionContext.getCallerPrincipal().getName();
+
+        // 2. Verificar se o utilizador é um dos autores
+        boolean isAutor = publicacao.getAutores().stream()
+                .anyMatch(a -> a.getUsername().equals(usernameLogado));
+
+        // 3. Regra de Ouro: Se não for autor E não for Administrador/Responsável, nega o acesso
+        if (!isAutor && !sessionContext.isCallerInRole("Responsavel")) {
+            throw new SecurityException("Não tem permissões para remover esta publicação.");
+        }
+
+        // 4. Se passou as verificações, remove
+        em.remove(publicacao);
+    }
+
+    // EP14: Listar Publicações Ativas/Públicas com Paginação
+    public List<Publicacao> getAll(int page, int size) {
+        return em.createQuery("SELECT p FROM Publicacao p WHERE p.confidencial = false ORDER BY p.dataPublicacao DESC", Publicacao.class)
+                .setFirstResult((page - 1) * size) // Lógica de paginação
+                .setMaxResults(size)
+                .getResultList();
+    }
+
+    // EP16: Consultar "Minhas Publicações"
+    public List<Publicacao> getPublicacoesByAutor(String username) {
+        return em.createQuery("SELECT p FROM Publicacao p JOIN p.autores a WHERE a.username = :username", Publicacao.class)
+                .setParameter("username", username)
+                .getResultList();
+    }
+
+    // EP19: Consultar Publicações Confidenciais (Apenas para Responsáveis)
+    public List<Publicacao> getConfidenciais() {
+        return em.createQuery("SELECT p FROM Publicacao p WHERE p.confidencial = true", Publicacao.class)
+                .getResultList();
+    }
+
+    // EP18: Alterar Visibilidade
+    public void updateVisibility(Long id, boolean confidencial) {
+        Publicacao p = em.find(Publicacao.class, id);
+        if (p != null) {
+            p.setConfidencial(confidencial);
+        }
+    }
+
+    // EP17: Update com verificação de Autor (Segurança de Dono)
+    public void update(Long id, String titulo, String resumo, String palavrasChave, String usernameLogado) {
+        Publicacao p = em.find(Publicacao.class, id);
+        if (p == null) return;
+
+        // Verifica se o utilizador logado é autor desta publicação
+        boolean isAutor = p.getAutores().stream()
+                .anyMatch(a -> a.getUsername().equals(usernameLogado));
+
+        if (!isAutor && !sessionContext.isCallerInRole("Responsavel")) {
+            throw new SecurityException("Não tem permissão para editar esta publicação.");
+        }
+
+        p.setTitulo(titulo);
+        p.setResumo(resumo);
+        p.setPalavrasChave(palavrasChave);
+    }
+}
