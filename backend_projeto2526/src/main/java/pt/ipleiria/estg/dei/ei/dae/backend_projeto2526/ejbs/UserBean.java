@@ -2,12 +2,18 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
 
 import jakarta.ejb.Stateless;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Administrador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Colaborador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Responsavel;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Hasher;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Stateless
 public class UserBean {
@@ -15,74 +21,124 @@ public class UserBean {
     @PersistenceContext
     private EntityManager em;
 
-    // REMOVIDO: @Inject private Hasher hasher;
-    // O Hasher é uma classe utilitária com métodos estáticos, não se injeta.
+    // 1. Create Genérico
+    public void create(String username, String password, String name, String email, String role)
+            throws MyEntityExistsException {
 
-    // 1. Criar Administrador
-    public void createAdministrador(String username, String password, String name, String email) {
         if (exists(username)) {
-            // TODO: Ficha 5 - Lançar MyEntityExistsException
-            System.err.println("WARNING: User " + username + " already exists.");
-            return;
+            throw new MyEntityExistsException("User with username '" + username + "' already exists.");
         }
 
-        // Hasher.hash é chamado estaticamente
-        var administrador = new Administrador(username, Hasher.hash(password), name, email);
-        em.persist(administrador);
-    }
+        String hashedPassword = Hasher.hash(password);
+        User user = null;
 
-    // 2. Criar Colaborador
-    public void createColaborador(String username, String password, String name, String email) {
-        if (exists(username)) {
-            System.err.println("WARNING: User " + username + " already exists.");
-            return;
+        switch (role) {
+            case "Administrador":
+                user = new Administrador(username, hashedPassword, name, email);
+                break;
+            case "Colaborador":
+                user = new Colaborador(username, hashedPassword, name, email);
+                break;
+            case "Responsavel":
+                user = new Responsavel(username, hashedPassword, name, email);
+                break;
+            default:
+                throw new IllegalArgumentException("Invalid role provided: " + role);
         }
 
-        var colaborador = new Colaborador(username, Hasher.hash(password), name, email);
-        em.persist(colaborador);
+        em.persist(user);
     }
 
-    // 3. Criar Responsável
-    public void createResponsavel(String username, String password, String name, String email) {
-        if (exists(username)) {
-            System.err.println("WARNING: User " + username + " already exists.");
-            return;
-        }
-
-        var responsavel = new Responsavel(username, Hasher.hash(password), name, email);
-        em.persist(responsavel);
-    }
-
-    // 4. Find Genérico
+    // 2. Find (Simples)
     public User find(String username) {
         return em.find(User.class, username);
     }
 
-    // 5. Find com verificação (Para Ficha 5)
-    public User findOrFail(String username) {
-        var user = em.find(User.class, username);
+    // 3. FindOrFail
+    public User findOrFail(String username) throws MyEntityNotFoundException {
+        User user = em.find(User.class, username);
         if (user == null) {
-            // TODO: Ficha 5 - Lançar MyEntityNotFoundException
-            System.err.println("ERROR: User " + username + " not found.");
-            return null;
+            throw new MyEntityNotFoundException("User with username '" + username + "' not found.");
         }
         return user;
     }
 
-    // Auxiliar para evitar repetição de código
+    // 4. FindAll (Sem filtros)
+    public List<User> findAll() {
+        return em.createQuery("SELECT u FROM User u ORDER BY u.name", User.class).getResultList();
+    }
+
+    // 4.1 NOVO: FindAll com Filtro de Role (Para cumprir requisito de listagem
+    // filtrada)
+    public List<User> findAll(String role) {
+        if (role == null || role.isEmpty()) {
+            return findAll();
+        }
+
+        Class<? extends User> userClass = getClassFromRole(role);
+
+        // Se o role for inválido, retornamos lista vazia (ou podíamos lançar erro)
+        if (userClass == null) {
+            return new ArrayList<>();
+        }
+
+        // QUERY POLIMÓRFICA: TYPE(u) compara a classe da entidade
+        return em.createQuery(
+                "SELECT u FROM User u WHERE TYPE(u) = :type ORDER BY u.name", User.class)
+                .setParameter("type", userClass)
+                .getResultList();
+    }
+
+    // 5. Update (Com Lock Otimista)
+    public void update(String username, String password, String name, String email)
+            throws MyEntityNotFoundException {
+
+        User user = findOrFail(username);
+        em.lock(user, LockModeType.OPTIMISTIC);
+
+        user.setName(name);
+        user.setEmail(email);
+
+        if (password != null && !password.isEmpty()) {
+            user.setPassword(Hasher.hash(password));
+        }
+    }
+
+    // 6. Delete (SOFT DELETE)
+    public void toggleActive(String username) throws MyEntityNotFoundException {
+        User user = findOrFail(username);
+        em.lock(user, LockModeType.OPTIMISTIC);
+        user.setActive(!user.isActive());
+    }
+
+    // Auxiliares
     private boolean exists(String username) {
-        // Otimização: count é mais leve que trazer a entidade inteira se só queremos
-        // saber se existe
-        Long count = em.createQuery("SELECT COUNT(u) FROM User u WHERE u.username = :username", Long.class)
+        Long count = em.createQuery(
+                "SELECT COUNT(u) FROM User u WHERE u.username = :username", Long.class)
                 .setParameter("username", username)
                 .getSingleResult();
         return count > 0;
     }
 
+    private Class<? extends User> getClassFromRole(String role) {
+        switch (role) {
+            case "Administrador":
+                return Administrador.class;
+            case "Colaborador":
+                return Colaborador.class;
+            case "Responsavel":
+                return Responsavel.class;
+            default:
+                return null;
+        }
+    }
+
+    // 7. Autenticação
     public User authenticate(String username, String password) {
         User user = find(username);
-        // Se o utilizador existe e a password (em texto limpo) coincide com o hash na BD
-        if (user != null && Hasher.verify(password, user.getPassword())) {
+        if (user != null &&
+                Hasher.verify(password, user.getPassword()) &&
+                user.isActive()) {
             return user;
         }
         return null;
