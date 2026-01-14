@@ -1,0 +1,169 @@
+package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities;
+
+import jakarta.persistence.*;
+import jakarta.validation.constraints.*;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDTO;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
+
+import java.io.Serializable;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "publicacoes")
+@NamedQueries({
+        @NamedQuery(
+                name = "getAllPublicacoes",
+                query = "SELECT p FROM Publicacao p ORDER BY p.dataPublicacao DESC"
+        )
+})
+public class Publicacao implements Serializable {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @NotBlank @NotNull
+    private String titulo;
+
+    @NotNull
+    @Column(name = "data_publicacao")
+    private LocalDate dataPublicacao;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    private TipoPublicacao tipo;
+
+    @NotBlank
+    @Lob
+    @Column(columnDefinition = "TEXT")
+    private String resumo;
+
+    private String palavrasChave;
+
+    @NotNull
+    private boolean confidencial;
+
+    // --- RELACIONAMENTOS ---
+
+    @ManyToMany
+    @JoinTable(name = "publicacoes_autores")
+    private List<User> autores;
+
+    // Relação com Comentários (Ficha 4)
+    @OneToMany(mappedBy = "publicacao", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Comentario> comentarios;
+
+    // Relação com Ratings como Entidade (Ficha 4)
+    @OneToMany(mappedBy = "publicacao", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Rating> ratings;
+
+    @ManyToMany
+    @JoinTable(name = "publicacoes_tags",
+            joinColumns = @JoinColumn(name = "publicacao_id"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    private List<Tag> tags;
+
+    @Version
+    private int version;
+
+    public Publicacao() {
+        this.autores = new ArrayList<>();
+        this.comentarios = new ArrayList<>();
+        this.ratings = new ArrayList<>();
+        this.tags = new ArrayList<>();
+        this.confidencial = false;
+    }
+
+    public Publicacao(String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial) {
+        this(); // Chamar o construtor vazio para inicializar as listas (ArrayLists)
+        this.titulo = titulo;
+        this.dataPublicacao = dataPublicacao;
+        this.tipo = tipo;
+        this.resumo = resumo;
+        this.palavrasChave = palavrasChave;
+        this.confidencial = confidencial;
+    }
+
+    // --- MÉTODOS DE CÁLCULO (O que vai para o DTO) ---
+
+    public int getNumeroComentarios() {
+        return comentarios.size();
+    }
+
+    public double getMediaRatings() {
+        if (ratings == null || ratings.isEmpty()) {
+            return 0.0;
+        }
+        return ratings.stream()
+                .mapToDouble(Rating::getValue) // Assumindo que Rating tem um getValue()
+                .average()
+                .orElse(0.0);
+    }
+
+    // --- GETTERS E SETTERS ---
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    public String getTitulo() { return titulo; }
+    public void setTitulo(String titulo) { this.titulo = titulo; }
+    public LocalDate getDataPublicacao() { return dataPublicacao; }
+    public void setDataPublicacao(LocalDate dataPublicacao) { this.dataPublicacao = dataPublicacao; }
+    public TipoPublicacao getTipo() { return tipo; }
+    public void setTipo(TipoPublicacao tipo) { this.tipo = tipo; }
+    public String getResumo() { return resumo; }
+    public void setResumo(String resumo) { this.resumo = resumo; }
+    public String getPalavrasChave() { return palavrasChave; }
+    public void setPalavrasChave(String palavrasChave) { this.palavrasChave = palavrasChave; }
+    public boolean isConfidencial() { return confidencial; }
+    public void setConfidencial(boolean confidencial) { this.confidencial = confidencial; }
+    public List<User> getAutores() { return autores; }
+    public void setAutores(List<User> autores) { this.autores = autores; }
+    public List<Tag> getTags() { return tags; }
+    public void setTags(List<Tag> tags) { this.tags = tags; }
+    public List<Comentario> getComentarios() { return comentarios; }
+    public List<Rating> getRatings() { return ratings; }
+    public int getVersion() { return version; }
+
+    public PublicacaoDTO toDTO() {
+        // Aqui estamos a instanciar o DTO e a passar-lhe os valores da entidade
+        return new PublicacaoDTO(
+                this.id,
+                this.titulo,
+                this.dataPublicacao,
+                this.tipo.toString(),
+                this.confidencial,
+                this.getNumeroComentarios(), // Vai buscar o tamanho da lista de comentários
+                this.getMediaRatings(),       // Faz o cálculo da média
+                this.version
+        );
+    }
+
+    public PublicacaoDetailDTO toDetailDTO() {
+        // 1. Criamos o DTO de detalhe com os dados base e os dados extra (resumo e palavrasChave)
+        PublicacaoDetailDTO dto = new PublicacaoDetailDTO(
+                this.id,
+                this.titulo,
+                this.dataPublicacao,
+                this.tipo.toString(),
+                this.confidencial,
+                this.getNumeroComentarios(),
+                this.getMediaRatings(),
+                this.version,
+                this.resumo,
+                this.palavrasChave
+        );
+
+        // 2. Transformamos a lista de objetos User numa lista de nomes (Strings) para o DTO
+        this.autores.forEach(a -> dto.getAutores().add(a.getName()));
+
+        // 3. Transformamos a lista de objetos Tag numa lista de nomes (Strings) para o DTO
+        this.tags.forEach(t -> dto.getTags().add(t.getNome())); // Assumindo que Tag tem getNome()
+
+        // 4. Se tiveres DTOs para comentários, podes adicioná-los aqui também:
+        this.comentarios.forEach(c -> dto.getComentarios().add(ComentarioDTO.from(c)));
+
+        return dto;
+    }
+}
