@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 
 @Entity
 @Table(name = "tags",
@@ -16,6 +19,14 @@ public class Tag implements Serializable {
 
     @NotBlank
     private String nome;
+
+    @ManyToMany(mappedBy = "tags")
+    @JoinColumn(name = "tag_id")
+    private List<Publicacao> publicacoes;
+
+    @ManyToMany
+    @JoinColumn(name = "user_id")
+    private List<User> users;
     //endregion
 
     //region Blank Constructor
@@ -26,10 +37,13 @@ public class Tag implements Serializable {
     //region Constructor
     public Tag(String nome) {
         this.nome = nome;
+        this.publicacoes = new ArrayList<Publicacao>();
+        this.users = new ArrayList<User>();
     }
     //endregion
 
     //region Getters and Setters
+
     public int getId() {
         return id;
     }
@@ -41,5 +55,22 @@ public class Tag implements Serializable {
     public void setNome(String nome) {
         this.nome = nome;
     }
+
+    public List<Publicacao> getPublicacoes() {
+        return publicacoes;
+    }
+
+    public void setPublicacoes(List<Publicacao> publicacoes) {
+        this.publicacoes = publicacoes;
+    }
+
+    public List<User> getUsers() {
+        return users;
+    }
+
+    public void setUsers(List<User> users) {
+        this.users = users;
+    }
+
     //endregion
 }

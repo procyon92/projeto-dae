@@ -34,10 +34,10 @@ public class Comentario implements Serializable {
     //endregion
 
     //region Constructor
-    public Comentario(String texto, boolean visibilidade, User user, Publicacao publicacao) {
+    public Comentario(String texto, User user, Publicacao publicacao) {
         this.texto = texto;
         this.data_criacao = new Date();
-        this.visibilidade = visibilidade;
+        this.visibilidade = true;
         this.user = user;
         this.publicacao = publicacao;
     }
