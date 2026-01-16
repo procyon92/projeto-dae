@@ -21,7 +21,6 @@ public class Tag implements Serializable {
     private String nome;
 
     @ManyToMany(mappedBy = "tags")
-    @JoinColumn(name = "tag_id")
     private List<Publicacao> publicacoes;
 
     @ManyToMany

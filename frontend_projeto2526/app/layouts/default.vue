@@ -78,6 +78,12 @@
                 </li>
                 <li><hr class="dropdown-divider"></li>
                 <li>
+                  <NuxtLink class="dropdown-item" to="/publicacoes/me">
+                    As Minhas Publicações
+                  </NuxtLink>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
                   <a class="dropdown-item text-danger" href="#" @click.prevent="logout">
                     <i class="bi bi-box-arrow-right me-2"></i> Sair
                   </a>

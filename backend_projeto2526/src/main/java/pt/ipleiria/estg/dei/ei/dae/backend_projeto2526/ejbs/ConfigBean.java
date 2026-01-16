@@ -4,6 +4,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
 import jakarta.inject.Inject;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
 import java.util.logging.Logger;
 
@@ -16,6 +17,9 @@ public class ConfigBean {
     @Inject
     private pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.UserBean userBean;
 
+    @Inject
+    private PublicacaoBean publicacaoBean;
+
     @PostConstruct
     public void populateDB() {
         logger.info("Initializing DB with sample data...");
@@ -27,7 +31,7 @@ public class ConfigBean {
                 "123", 
                 "Administrador Principal", 
                 "admin@academics.pt",
-                "Administrator" // Role exato conforme o switch do UserBean
+                "Administrador" // Role exato conforme o switch do UserBean
             );
         } catch (MyEntityExistsException e) {
             // Ignorar se já existir (comum ao reiniciar o servidor)
@@ -64,6 +68,36 @@ public class ConfigBean {
             logger.warning("Responsavel user already exists: " + e.getMessage());
         } catch (Exception e) {
             logger.severe("Error creating responsavel: " + e.getMessage());
+        }
+
+        try {
+            // ATENÇÃO À ORDEM: titulo, data(String), tipo, resumo, palavras, confidencial, area, autor
+            publicacaoBean.create(
+                    "Primeiro Artigo DAE",
+                    "2024-01-16",
+                    TipoPublicacao.ARTIGO_CIENTIFICO,
+                    "Resumo do primeiro artigo científico criado no arranque.",
+                    "Java, Jakarta, Docker",
+                    false,
+                    "joao",
+                    "Informatica"
+            );
+
+            publicacaoBean.create(
+                    "Relatório Confidencial",
+                    "2024-01-15",
+                    TipoPublicacao.RELATORIO_TECNICO,
+                    "Este conteúdo só deve ser visto por Responsáveis.",
+                    "Segredo, DAE",
+                    true,
+                    "maria",
+                    "Receita da coca"
+
+            );
+
+            logger.info("Publicações de teste criadas com sucesso!");
+        } catch (Exception e) {
+            logger.severe("Erro ao criar publicações no ConfigBean: " + e.getMessage());
         }
         
         logger.info("DB initialization finished.");
