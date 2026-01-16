@@ -51,12 +51,42 @@ public class DocumentoBean {
         // 5. Atualizar a Base de Dados (Apenas Metadados)
         // Guardamos o caminho físico (filePath) e associamos à publicação
         Documento documento = new Documento(filename, filePath.toString(), mimeType, publicacao);
-
         publicacao.addDocument(documento); // O método helper que criámos na entidade
         em.merge(publicacao); // O CascadeType.ALL vai persistir o documento automaticamente
     }
 
     public Documento find(Long id) {
         return em.find(Documento.class, id);
+    }
+
+    public void delete(Long id) {
+        Documento documento = em.find(Documento.class, id);
+        if (documento == null) {
+            throw new IllegalArgumentException("Documento não encontrado com o ID: " + id);
+        }
+
+        // 1. Apagar o Ficheiro Físico do Disco
+        try {
+            java.nio.file.Path path = java.nio.file.Paths.get(documento.getFilepath());
+            java.nio.file.Files.deleteIfExists(path);
+        } catch (IOException e) {
+            // Logar o erro, mas não impedir a remoção da BD (ou impedir, depende da tua regra de negócio)
+            System.err.println("AVISO: Não foi possível apagar o ficheiro físico: " + documento.getFilepath());
+            e.printStackTrace();
+        }
+
+        // 2. Garantir integridade da relação (JPA)
+        // Se o documento tem uma publicação pai, usamos o método helper para desvincular
+        if (documento.getPublicacao() != null) {
+            documento.getPublicacao().removeDocument(documento);
+
+            // Dica: Como tens orphanRemoval=true na Publicacao, ao removeres da lista,
+            // o JPA vai apagar o registo da BD automaticamente no final da transação.
+            // Mas para sermos explícitos e claros, podemos chamar o remove.
+            em.merge(documento.getPublicacao());
+        } else {
+            // Caso de segurança (se por acaso existisse um documento sem pai)
+            em.remove(documento);
+        }
     }
 }

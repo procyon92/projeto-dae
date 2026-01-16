@@ -84,6 +84,20 @@ public class DocumentoService {
         return Response.ok("Upload concluído com sucesso").build();
     }
 
+    @DELETE
+    @Path("{id}")
+    public Response delete(@PathParam("id") Long id) {
+        try {
+            documentoBean.delete(id);
+            return Response.noContent().build(); // 204 No Content é o standard para deletes com sucesso
+        } catch (IllegalArgumentException e) {
+            // Se o documento não existir
+            return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
+        } catch (Exception e) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity("Erro ao apagar documento.").build();
+        }
+    }
+
     // Método auxiliar para extrair o nome do ficheiro do header HTTP
     private String getFilename(String contentDispositionHeader) {
         String[] elements = contentDispositionHeader.split(";");
