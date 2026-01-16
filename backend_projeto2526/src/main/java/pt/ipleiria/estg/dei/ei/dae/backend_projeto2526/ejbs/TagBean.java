@@ -1,0 +1,92 @@
+package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
+
+import jakarta.ejb.Stateless;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
+import jakarta.validation.ConstraintViolationException;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyConstraintViolationException;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
+
+@Stateless
+public class TagBean {
+
+    @PersistenceContext
+    private EntityManager em;
+
+    //region CRUD Operations
+    //region Create a New Tag
+    public void create(String nome) throws Exception {
+        if(exists(nome)){
+            throw new MyEntityExistsException(
+                    "Tag with name '" + nome + "'already exists"
+            );
+        }
+        try {
+            Tag tag = new Tag(nome);
+            em.persist(tag);
+        }catch(Exception e){
+            throw new Exception(e.getMessage());
+        }
+    }
+    //endregion
+
+    //region Read an Existing Tag
+    public Tag find(String nome) throws MyEntityNotFoundException {
+        Tag tag = em.find(Tag.class, nome);
+        if(tag ==null){
+            throw new MyEntityNotFoundException("Tag with name '"+ nome + "' not found");
+        }
+        return tag;
+    }
+
+    public Tag findById(int id) throws MyEntityNotFoundException {
+        Tag tag = em.find(Tag.class, id);
+        if(tag ==null){
+            throw new MyEntityNotFoundException("Tag with id '"+ id + "' not found");
+        }
+        return tag;
+    }
+    //endregion
+
+    //region Edit an existing Tag
+    public Tag update(String nomeOld, String nomeNew) throws MyEntityNotFoundException {
+        Tag tag = this.find(nomeOld);
+        if(tag == null){
+            throw new MyEntityNotFoundException("Tag with name '"+ nomeOld + "' not found");
+        }
+        em.lock(tag, LockModeType.OPTIMISTIC);
+        tag.setNome(nomeNew);
+        return tag;
+    }
+    //endregion
+
+    //region Delete an existing Tag
+    public void delete(int id) throws MyEntityNotFoundException, MyConstraintViolationException {
+        Tag tag = this.findById(id);
+        if(tag == null){
+            throw new MyEntityNotFoundException("Tag with id '"+ id + "' not found");
+        }
+        if(tag.getPublicacoes().isEmpty()){
+            try{
+                em.remove(tag);
+            }catch(ConstraintViolationException e){
+                throw new MyConstraintViolationException(e);
+            }
+        }
+    }
+    //endregion
+    //endregion
+
+    public boolean exists(String nome) {
+        Query query = em.createQuery(
+                "SELECT COUNT(t.nome) FROM Tag t WHERE t.nome = :nome",
+                Long.class
+        );
+        query.setParameter("nome", nome);
+        return (Long)query.getSingleResult() > 0L;
+    }
+}
