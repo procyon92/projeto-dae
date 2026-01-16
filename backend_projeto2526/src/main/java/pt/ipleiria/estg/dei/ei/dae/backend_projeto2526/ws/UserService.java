@@ -7,6 +7,7 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserCreateDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.UserBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
@@ -19,7 +20,7 @@ import java.util.List;
 @Path("/users")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-@Authenticated // Ficha 7: Garante que todos os pedidos aqui exigem Token válido
+@Authenticated
 public class UserService {
 
     @EJB
@@ -28,28 +29,26 @@ public class UserService {
     @Context
     private SecurityContext securityContext;
 
-    // 1. Obter todos os utilizadores (Com filtro opcional de Role)
+    // 1. GET ALL
     @GET
-    @RolesAllowed({"Administrator"})
+    @RolesAllowed({"Administrador"}) // CORRIGIDO: Português para bater certo com a BD
     public List<UserDTO> getAllUsers(@QueryParam("role") String role) {
-        // Se 'role' vier preenchido na URL (?role=Colaborador), filtra.
-        // Se vier null, devolve todos.
         if (role != null && !role.isEmpty()) {
             return UserDTO.from(userBean.findAll(role));
         }
         return UserDTO.from(userBean.findAll());
     }
 
-    // 2. Obter detalhes de um utilizador
+    // 2. GET DETAILS
     @GET
     @Path("/{username}")
-    @RolesAllowed({"Administrator", "Member"}) // Admins ou o próprio utilizador
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getUser(@PathParam("username") String username) throws MyEntityNotFoundException {
         
-        // Segurança Extra: Um Membro só pode ver o seu próprio perfil
         var principal = securityContext.getUserPrincipal();
         
-        if (!securityContext.isUserInRole("Administrator") && 
+        // Segurança: Só o Admin ou o próprio podem ver os detalhes
+        if (!securityContext.isUserInRole("Administrador") && 
             !principal.getName().equals(username)) {
             return Response.status(Response.Status.FORBIDDEN).build();
         }
@@ -58,36 +57,40 @@ public class UserService {
         return Response.ok(UserDTO.from(user)).build();
     }
 
-    // 3. Criar Novo Utilizador (Gestão de Admin)
+    // 3. CREATE (Usa UserCreateDTO)
     @POST
-    @RolesAllowed({"Administrator"}) // Apenas Admin cria outros utilizadores no backoffice
-    public Response create(UserDTO userDTO) throws MyEntityExistsException {
+    @RolesAllowed({"Administrador"})
+    public Response create(UserCreateDTO userDTO) throws MyEntityExistsException {
         
-        // Delega a lógica de criação (incluindo Hash e switch de Role) para o Bean
         userBean.create(
             userDTO.getUsername(),
-            userDTO.getPassword(),
+            userDTO.getPassword(), // Agora sim, este método existe no CreateDTO
             userDTO.getName(),
             userDTO.getEmail(),
-            userDTO.getRole() // Importante: O DTO traz o papel (Administrator, Colaborador, etc.)
+            userDTO.getRole()
         );
 
         return Response.status(Response.Status.CREATED).build();
     }
 
-    // 4. Atualizar Utilizador
+    // 4. UPDATE PROFILE (Sem password)
     @PUT
     @Path("/{username}")
-    @RolesAllowed({"Administrator"}) 
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"}) // O próprio também deve poder atualizar o nome/email
     public Response update(@PathParam("username") String username, UserDTO userDTO) 
             throws MyEntityNotFoundException {
         
-        // Validação de segurança básica: O username da URL deve bater certo com o do corpo?
-        // Neste caso, ignoramos o do corpo e usamos o da URL para garantir integridade.
-        
-        userBean.update(
+        var principal = securityContext.getUserPrincipal();
+
+        // Segurança: Admin pode mudar qualquer um. O user só pode mudar o seu.
+        if (!securityContext.isUserInRole("Administrador") && 
+            !principal.getName().equals(username)) {
+            return Response.status(Response.Status.FORBIDDEN).build();
+        }
+
+        // Chama o método correto do Bean (apenas dados de perfil)
+        userBean.updateUser(
             username,
-            userDTO.getPassword(), // Pode vir null/vazio se não for para alterar
             userDTO.getName(),
             userDTO.getEmail()
         );
@@ -95,23 +98,21 @@ public class UserService {
         return Response.ok().build();
     }
 
-    // 5. Suspender / Ativar Utilizador (Toggle Status)
-    // Requisito do Enunciado: "ativar e desativar"
+    // 5. TOGGLE STATUS
     @POST
     @Path("/{username}/status")
-    @RolesAllowed({"Administrator"})
+    @RolesAllowed({"Administrador"})
     public Response toggleUserStatus(@PathParam("username") String username) 
             throws MyEntityNotFoundException {
             
         userBean.toggleActive(username);
-        
-        // Retorna ok. O frontend depois atualiza a lista visualmente.
         return Response.ok().entity("User status changed").build();
     }
     
-    // 6. Endpoint Auxiliar para retornar o perfil do utilizador logado (Útil para o Frontend)
+    // 6. MY PROFILE
     @GET
     @Path("/me")
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getMyProfile() throws MyEntityNotFoundException {
         String username = securityContext.getUserPrincipal().getName();
         User user = userBean.findOrFail(username);
