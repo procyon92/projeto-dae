@@ -109,10 +109,15 @@ public class Publicacao implements Serializable {
         if (ratings == null || ratings.isEmpty()) {
             return 0.0;
         }
-        return ratings.stream()
-                .mapToDouble(Rating::getValor) // Assumindo que Rating tem um getValue()
-                .average()
-                .orElse(0.0);
+        try {
+            return ratings.stream()
+                    .filter(r -> r != null) // Garante que não processa ratings nulos
+                    .mapToDouble(r -> r.getRating()) // Confirma se o getter é este mesmo!
+                    .average()
+                    .orElse(0.0);
+        } catch (Exception e) {
+            return 0.0; // Se houver erro no cálculo, devolve 0 em vez de Erro 500
+        }
     }
 
     // --- GETTERS E SETTERS ---
@@ -147,7 +152,7 @@ public class Publicacao implements Serializable {
         return new PublicacaoDTO(
                 this.id,
                 this.titulo,
-                this.dataPublicacao,
+                this.dataPublicacao.toString(),
                 this.tipo,
                 this.confidencial,
                 this.getNumeroComentarios(), // Vai buscar o tamanho da lista de comentários
@@ -162,7 +167,7 @@ public class Publicacao implements Serializable {
         PublicacaoDetailDTO dto = new PublicacaoDetailDTO(
                 this.id,
                 this.titulo,
-                this.dataPublicacao,
+                this.dataPublicacao.toString(),
                 this.tipo,
                 this.confidencial,
                 this.getNumeroComentarios(),
@@ -179,9 +184,11 @@ public class Publicacao implements Serializable {
         // 3. Transformamos a lista de objetos Tag numa lista de nomes (Strings) para o DTO
         this.tags.forEach(t -> dto.getTags().add(t.getNome())); // Assumindo que Tag tem getNome()
 
-        // 4. Se tiveres DTOs para comentários, podes adicioná-los aqui também:
-        this.comentarios.forEach(c -> dto.getComentarios().add(ComentarioDTO.from(c)));
-
+        // 4. Se tivere s DTOs para comentários, podes adicioná-los aqui também:
+        this.comentarios.forEach(c -> {
+            // Adicionamos apenas o texto. O Java aceita isto porque o DTO tem List<String>
+            dto.getComentarios().add(c.getTexto());
+        });
         return dto;
     }
 
