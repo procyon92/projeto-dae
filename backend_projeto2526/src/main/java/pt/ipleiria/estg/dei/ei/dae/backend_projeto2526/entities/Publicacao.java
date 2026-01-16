@@ -68,6 +68,9 @@ public class Publicacao implements Serializable {
     @Version
     private int version;
 
+    @OneToMany(mappedBy = "publicacao", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<Documento> documentos = new ArrayList<>();
+
     public Publicacao() {
         this.autores = new ArrayList<>();
         this.comentarios = new ArrayList<>();
@@ -126,6 +129,7 @@ public class Publicacao implements Serializable {
     public List<Rating> getRatings() { return ratings; }
     public int getVersion() { return version; }
 
+
     public PublicacaoDTO toDTO() {
         // Aqui estamos a instanciar o DTO e a passar-lhe os valores da entidade
         return new PublicacaoDTO(
@@ -165,5 +169,19 @@ public class Publicacao implements Serializable {
         this.comentarios.forEach(c -> dto.getComentarios().add(ComentarioDTO.from(c)));
 
         return dto;
+    }
+
+    public List<Documento> getDocumentos() { return documentos; }
+
+    public void setDocumentos(List<Documento> documentos) { this.documentos = documentos; }
+
+    public void addDocument(Documento documento) {
+        documentos.add(documento);
+        documento.setPublicacao(this);
+    }
+
+    public void removeDocument(Documento documento) {
+        documentos.remove(documento);
+        documento.setPublicacao(null);
     }
 }

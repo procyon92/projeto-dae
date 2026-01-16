@@ -3,7 +3,7 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
 import jakarta.ejb.Stateless;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Document;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Documento;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publication;
 
 import java.io.IOException;
@@ -50,13 +50,13 @@ public class DocumentBean {
 
         // 5. Atualizar a Base de Dados (Apenas Metadados)
         // Guardamos o caminho físico (filePath) e associamos à publicação
-        Document document = new Document(filename, filePath.toString(), mimeType, publication);
+        Documento documento = new Documento(filename, filePath.toString(), mimeType, publication);
 
-        publication.addDocument(document); // O método helper que criámos na entidade
+        publication.addDocument(documento); // O método helper que criámos na entidade
         em.merge(publication); // O CascadeType.ALL vai persistir o documento automaticamente
     }
 
-    public Document find(Long id) {
-        return em.find(Document.class, id);
+    public Documento find(Long id) {
+        return em.find(Documento.class, id);
     }
 }

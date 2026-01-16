@@ -4,12 +4,10 @@ import jakarta.ejb.EJB;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.apache.commons.io.IOUtils; // Se der erro aqui, avisa-me (pode faltar dep)
 import org.jboss.resteasy.plugins.providers.multipart.InputPart;
 import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.DocumentDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.DocumentBean;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Document;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Documento;
 
 import java.io.File;
 import java.io.IOException;
@@ -20,7 +18,7 @@ import java.util.Map;
 @Path("documents")
 @Produces({MediaType.APPLICATION_JSON})
 @Consumes({MediaType.APPLICATION_JSON})
-public class DocumentService {
+public class DocumentoService {
 
     @EJB
     private DocumentBean documentBean;
@@ -30,21 +28,21 @@ public class DocumentService {
     @Path("{id}/download")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response download(@PathParam("id") Long id) throws IOException {
-        Document document = documentBean.find(id);
-        if (document == null) {
+        Documento documento = documentBean.find(id);
+        if (documento == null) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
 
         // Vai buscar o ficheiro físico ao disco
-        File file = new File(document.getFilepath());
+        File file = new File(documento.getFilepath());
         if (!file.exists()) {
             return Response.status(Response.Status.NOT_FOUND).entity("Ficheiro físico não encontrado").build();
         }
 
         // Força o browser a fazer download com o nome original
         return Response.ok(file)
-                .header("Content-Disposition", "attachment; filename=\"" + document.getFilename() + "\"")
-                .header("Content-Type", document.getMimeType())
+                .header("Content-Disposition", "attachment; filename=\"" + documento.getFilename() + "\"")
+                .header("Content-Type", documento.getMimeType())
                 .build();
     }
 
