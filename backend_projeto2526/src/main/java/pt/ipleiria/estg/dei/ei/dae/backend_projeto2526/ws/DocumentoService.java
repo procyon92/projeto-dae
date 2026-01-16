@@ -4,12 +4,10 @@ import jakarta.ejb.EJB;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.apache.commons.io.IOUtils; // Se der erro aqui, avisa-me (pode faltar dep)
 import org.jboss.resteasy.plugins.providers.multipart.InputPart;
 import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.DocumentDTO;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.DocumentBean;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Document;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.DocumentoBean;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Documento;
 
 import java.io.File;
 import java.io.IOException;
@@ -20,31 +18,31 @@ import java.util.Map;
 @Path("documents")
 @Produces({MediaType.APPLICATION_JSON})
 @Consumes({MediaType.APPLICATION_JSON})
-public class DocumentService {
+public class DocumentoService {
 
     @EJB
-    private DocumentBean documentBean;
+    private DocumentoBean documentoBean;
 
     // Endpoint para Download
     @GET
     @Path("{id}/download")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response download(@PathParam("id") Long id) throws IOException {
-        Document document = documentBean.find(id);
-        if (document == null) {
+        Documento documento = documentoBean.find(id);
+        if (documento == null) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
 
         // Vai buscar o ficheiro físico ao disco
-        File file = new File(document.getFilepath());
+        File file = new File(documento.getFilepath());
         if (!file.exists()) {
             return Response.status(Response.Status.NOT_FOUND).entity("Ficheiro físico não encontrado").build();
         }
 
         // Força o browser a fazer download com o nome original
         return Response.ok(file)
-                .header("Content-Disposition", "attachment; filename=\"" + document.getFilename() + "\"")
-                .header("Content-Type", document.getMimeType())
+                .header("Content-Disposition", "attachment; filename=\"" + documento.getFilename() + "\"")
+                .header("Content-Type", documento.getMimeType())
                 .build();
     }
 
@@ -76,7 +74,7 @@ public class DocumentService {
                 InputStream inputStream = inputPart.getBody(InputStream.class, null);
 
                 // Chamar o EJB para gravar
-                documentBean.create(inputStream, filename, mimeType, publicationId);
+                documentoBean.create(inputStream, filename, mimeType, publicationId);
 
             } catch (Exception e) {
                 return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
@@ -84,6 +82,20 @@ public class DocumentService {
         }
 
         return Response.ok("Upload concluído com sucesso").build();
+    }
+
+    @DELETE
+    @Path("{id}")
+    public Response delete(@PathParam("id") Long id) {
+        try {
+            documentoBean.delete(id);
+            return Response.noContent().build(); // 204 No Content é o standard para deletes com sucesso
+        } catch (IllegalArgumentException e) {
+            // Se o documento não existir
+            return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
+        } catch (Exception e) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity("Erro ao apagar documento.").build();
+        }
     }
 
     // Método auxiliar para extrair o nome do ficheiro do header HTTP
