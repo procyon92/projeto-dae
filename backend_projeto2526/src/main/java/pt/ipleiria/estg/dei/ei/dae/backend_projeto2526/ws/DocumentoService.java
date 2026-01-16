@@ -1,9 +1,12 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
 import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
 import org.jboss.resteasy.plugins.providers.multipart.InputPart;
 import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.DocumentoBean;
@@ -23,27 +26,38 @@ public class DocumentoService {
     @EJB
     private DocumentoBean documentoBean;
 
+    @Context
+    private SecurityContext securityContext;
+
     // Endpoint para Download
     @GET
     @Path("{id}/download")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response download(@PathParam("id") Long id) throws IOException {
-        Documento documento = documentoBean.find(id);
-        if (documento == null) {
-            return Response.status(Response.Status.NOT_FOUND).build();
+        try {
+            Documento documento = documentoBean.findForDownload(id);
+            if (documento == null) {
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+
+            // Vai buscar o ficheiro físico ao disco
+            File file = new File(documento.getFilepath());
+            if (!file.exists()) {
+                return Response.status(Response.Status.NOT_FOUND).entity("Ficheiro físico não encontrado").build();
+            }
+
+            // Força o browser a fazer download com o nome original
+            return Response.ok(file)
+                    .header("Content-Disposition", "attachment; filename=\"" + documento.getFilename() + "\"")
+                    .header("Content-Type", documento.getMimeType())
+                    .build();
+        } catch (SecurityException e) {
+            // O Bean bloqueou o acesso (ex: confidencial)
+            return Response.status(Response.Status.FORBIDDEN).entity(e.getMessage()).build();
+        } catch (Exception e) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
         }
 
-        // Vai buscar o ficheiro físico ao disco
-        File file = new File(documento.getFilepath());
-        if (!file.exists()) {
-            return Response.status(Response.Status.NOT_FOUND).entity("Ficheiro físico não encontrado").build();
-        }
-
-        // Força o browser a fazer download com o nome original
-        return Response.ok(file)
-                .header("Content-Disposition", "attachment; filename=\"" + documento.getFilename() + "\"")
-                .header("Content-Type", documento.getMimeType())
-                .build();
     }
 
     // Endpoint para Upload
@@ -86,10 +100,13 @@ public class DocumentoService {
 
     @DELETE
     @Path("{id}")
+    @RolesAllowed({"Membro", "Reponsavel", "Administrador"})
     public Response delete(@PathParam("id") Long id) {
         try {
             documentoBean.delete(id);
             return Response.noContent().build(); // 204 No Content é o standard para deletes com sucesso
+        }catch (SecurityException e) {
+            return Response.status(Response.Status.FORBIDDEN).entity(e.getMessage()).build();
         } catch (IllegalArgumentException e) {
             // Se o documento não existir
             return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
