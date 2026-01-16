@@ -1,2 +1,8 @@
+/* Aqui podes colocar CSS personalizado se precisares de 
+   sobrepor o Bootstrap no futuro.
+
 @import "tailwindcss";
 @import "@nuxt/ui";
+
+   Por agora, deixa vazio. O Bootstrap é carregado no nuxt.config.ts via CDN.
+*/

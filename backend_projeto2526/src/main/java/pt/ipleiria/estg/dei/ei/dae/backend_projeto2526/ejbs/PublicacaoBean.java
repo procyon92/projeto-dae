@@ -4,7 +4,10 @@ import jakarta.annotation.Resource;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceContext;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
 import java.time.LocalDate;
@@ -20,13 +23,24 @@ public class PublicacaoBean {
     private SessionContext sessionContext;
 
     // Criar uma nova publicação
-    public void create(String titulo, LocalDate data, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial) {
-        // Validação manual (Roadmap do Dono do Produto)
-        if (data.isAfter(LocalDate.now())) {
+    // EP13: Criar uma nova publicação com associação automática do autor
+    public void create(String titulo, LocalDate data, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
+
+        // 1. Validação manual programática (Defesa do Domínio)
+        if (data != null && data.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("A data da publicação não pode ser futura.");
         }
 
-        Publicacao publicacao = new Publicacao(titulo, data, tipo, resumo, palavrasChave, confidencial);
+        // 2. Criar a instância
+        Publicacao publicacao = new Publicacao(titulo, data, tipo, resumo, palavrasChave, confidencial, areaCientifica);
+
+        // 3. REGRA CRÍTICA: Associar o criador como autor para não violar o @NotEmpty
+        pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User autor = em.find(pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User.class, usernameLogado);
+        if (autor == null) {
+            throw new EntityNotFoundException("Utilizador não encontrado para associar como autor.");
+        }
+        publicacao.getAutores().add(autor);
+
         em.persist(publicacao);
     }
 
@@ -87,12 +101,15 @@ public class PublicacaoBean {
         }
     }
 
-    // EP17: Update com verificação de Autor (Segurança de Dono)
-    public void update(Long id, String titulo, String resumo, String palavrasChave, String usernameLogado) {
-        Publicacao p = em.find(Publicacao.class, id);
-        if (p == null) return;
+    public void update(Long id, PublicacaoDetailDTO pDTO, String usernameLogado)
+            throws OptimisticLockException, SecurityException {
 
-        // Verifica se o utilizador logado é autor desta publicação
+        Publicacao p = em.find(Publicacao.class, id);
+        if (p == null) {
+            throw new EntityNotFoundException("Publicação com ID " + id + " não encontrada.");
+        }
+
+        // SEGURANÇA: Verificar se é Autor ou Responsável
         boolean isAutor = p.getAutores().stream()
                 .anyMatch(a -> a.getUsername().equals(usernameLogado));
 
@@ -100,8 +117,32 @@ public class PublicacaoBean {
             throw new SecurityException("Não tem permissão para editar esta publicação.");
         }
 
-        p.setTitulo(titulo);
-        p.setResumo(resumo);
-        p.setPalavrasChave(palavrasChave);
+        // LOCK OTIMISTA
+        if (pDTO.getVersion() < p.getVersion()) {
+            throw new OptimisticLockException("Conflito de edição: a publicação foi alterada por outro utilizador.");
+        }
+
+        // ATUALIZAÇÃO DOS CAMPOS
+        p.setTitulo(pDTO.getTitulo());
+        p.setResumo(pDTO.getResumo());
+        p.setPalavrasChave(pDTO.getPalavrasChave());
+        p.setConfidencial(pDTO.isConfidencial());
+        p.setTipo(pDTO.getTipo());
+
+        // 5. ATUALIZAÇÃO DE RELAÇÕES (Tags)
+        // Certifica-te que o PublicacaoDetailDTO tem um getTags() que devolve List<TagDTO>
+        if (pDTO.getTags() != null) {
+            p.getTags().clear();
+            for (TagDTO tagDTO : pDTO.getTags()) {
+                // Importante: Tag deve ser a tua Entidade
+                Tag t = em.find(Tag.class, tagDTO.getId());
+                if (t != null) {
+                    p.getTags().add(t);
+                }
+            }
+        }
+
+        em.merge(p);
+        em.flush(); // Gatilho para o OptimisticLockException
     }
 }

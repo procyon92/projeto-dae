@@ -28,6 +28,7 @@ public class Publicacao implements Serializable {
     private String titulo;
 
     @NotNull
+    @PastOrPresent(message = "A data de publicação não pode ser superior à data atual") // Instrução Técnica
     @Column(name = "data_publicacao")
     private LocalDate dataPublicacao;
 
@@ -47,9 +48,13 @@ public class Publicacao implements Serializable {
 
     // --- RELACIONAMENTOS ---
 
+    @NotEmpty(message = "A publicação deve ter pelo menos um autor") // Instrução Técnica
     @ManyToMany
-    @JoinTable(name = "publicacoes_autores")
+    @JoinTable(name = "publicacao_autores")
     private List<User> autores;
+
+    @NotBlank(message = "A área científica é obrigatória")
+    private String areaCientifica;
 
     // Relação com Comentários (Ficha 4)
     @OneToMany(mappedBy = "publicacao", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -60,7 +65,7 @@ public class Publicacao implements Serializable {
     private List<Rating> ratings;
 
     @ManyToMany
-    @JoinTable(name = "publicacoes_tags",
+    @JoinTable(name = "publicacao_tags",
             joinColumns = @JoinColumn(name = "publicacao_id"),
             inverseJoinColumns = @JoinColumn(name = "tag_id"))
     private List<Tag> tags;
@@ -79,14 +84,19 @@ public class Publicacao implements Serializable {
         this.confidencial = false;
     }
 
-    public Publicacao(String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial) {
-        this(); // Chamar o construtor vazio para inicializar as listas (ArrayLists)
+    public Publicacao(String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial, String areaCientifica) {
+        this();
+        // Validação Manual Programática
+        if (dataPublicacao != null && dataPublicacao.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("A data de publicação não pode ser futura.");
+        }
         this.titulo = titulo;
         this.dataPublicacao = dataPublicacao;
         this.tipo = tipo;
         this.resumo = resumo;
         this.palavrasChave = palavrasChave;
         this.confidencial = confidencial;
+        this.areaCientifica = areaCientifica;
     }
 
     // --- MÉTODOS DE CÁLCULO (O que vai para o DTO) ---
@@ -100,7 +110,7 @@ public class Publicacao implements Serializable {
             return 0.0;
         }
         return ratings.stream()
-                .mapToDouble(Rating::getValue) // Assumindo que Rating tem um getValue()
+                .mapToDouble(Rating::getValor) // Assumindo que Rating tem um getValue()
                 .average()
                 .orElse(0.0);
     }
@@ -128,6 +138,8 @@ public class Publicacao implements Serializable {
     public List<Comentario> getComentarios() { return comentarios; }
     public List<Rating> getRatings() { return ratings; }
     public int getVersion() { return version; }
+    public String getAreaCientifica() { return areaCientifica; }
+    public void setAreaCientifica(String areaCientifica) { this.areaCientifica = areaCientifica; }
 
 
     public PublicacaoDTO toDTO() {
@@ -136,10 +148,11 @@ public class Publicacao implements Serializable {
                 this.id,
                 this.titulo,
                 this.dataPublicacao,
-                this.tipo.toString(),
+                this.tipo,
                 this.confidencial,
                 this.getNumeroComentarios(), // Vai buscar o tamanho da lista de comentários
                 this.getMediaRatings(),       // Faz o cálculo da média
+                this.areaCientifica,
                 this.version
         );
     }
@@ -150,13 +163,14 @@ public class Publicacao implements Serializable {
                 this.id,
                 this.titulo,
                 this.dataPublicacao,
-                this.tipo.toString(),
+                this.tipo,
                 this.confidencial,
                 this.getNumeroComentarios(),
                 this.getMediaRatings(),
                 this.version,
                 this.resumo,
-                this.palavrasChave
+                this.palavrasChave,
+                this.areaCientifica
         );
 
         // 2. Transformamos a lista de objetos User numa lista de nomes (Strings) para o DTO

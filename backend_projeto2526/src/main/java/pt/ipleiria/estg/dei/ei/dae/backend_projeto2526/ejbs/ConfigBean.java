@@ -4,13 +4,13 @@ import jakarta.annotation.PostConstruct;
 import jakarta.ejb.Singleton;
 import jakarta.ejb.Startup;
 import jakarta.inject.Inject;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
 import java.util.logging.Logger;
 
 @Startup
 @Singleton
 public class ConfigBean {
 
-    // Melhoria: Usar a classe para definir o nome do Logger (ajuda no debug)
     private static final Logger logger = Logger.getLogger(ConfigBean.class.getName());
 
     @Inject
@@ -20,37 +20,52 @@ public class ConfigBean {
     public void populateDB() {
         logger.info("Initializing DB with sample data...");
 
+        // 1. Criar Administrador
         try {
-            // 1. Criar um Administrador
-            // CORREÇÃO CRÍTICA: O método agora chama-se createAdministrador
-            userBean.createAdministrador(
+            userBean.create(
                 "admin", 
-                "123", // A password será convertida em hash dentro do UserBean
+                "123", 
                 "Administrador Principal", 
-                "admin@academics.pt"
+                "admin@academics.pt",
+                "Administrator" // Role exato conforme o switch do UserBean
             );
+        } catch (MyEntityExistsException e) {
+            // Ignorar se já existir (comum ao reiniciar o servidor)
+            logger.warning("Admin user already exists: " + e.getMessage());
+        } catch (Exception e) {
+            logger.severe("Error creating admin: " + e.getMessage());
+        }
 
-            // 2. Criar um Colaborador
-            userBean.createColaborador(
+        // 2. Criar Colaborador
+        try {
+            userBean.create(
                 "joao", 
                 "123", 
                 "João Colaborador", 
-                "joao@academics.pt"
+                "joao@academics.pt",
+                "Colaborador"
             );
+        } catch (MyEntityExistsException e) {
+            logger.warning("Colaborador user already exists: " + e.getMessage());
+        } catch (Exception e) {
+            logger.severe("Error creating colaborador: " + e.getMessage());
+        }
 
-            // 3. Criar um Responsável
-            userBean.createResponsavel(
+        // 3. Criar Responsável
+        try {
+            userBean.create(
                 "maria", 
                 "123", 
                 "Maria Responsável", 
-                "maria@academics.pt"
+                "maria@academics.pt",
+                "Responsavel"
             );
-            
-            logger.info("DB initialized successfully!");
-
+        } catch (MyEntityExistsException e) {
+            logger.warning("Responsavel user already exists: " + e.getMessage());
         } catch (Exception e) {
-            // Log de erro robusto para apanhar falhas no arranque
-            logger.severe("Error populating DB: " + e.getMessage());
+            logger.severe("Error creating responsavel: " + e.getMessage());
         }
+        
+        logger.info("DB initialization finished.");
     }
 }

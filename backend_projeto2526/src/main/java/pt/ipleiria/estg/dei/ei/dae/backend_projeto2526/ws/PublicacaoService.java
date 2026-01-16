@@ -2,6 +2,7 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
@@ -70,13 +71,22 @@ public class PublicacaoService {
     // EP17: Editar Conteúdo (Resumo/Tags) - Regra: Apenas o Autor pode editar
     @PUT
     @Path("{id}")
-    @RolesAllowed({"Membro"})
-    public Response updatePublicacao(@PathParam("id") Long id, PublicacaoDetailDTO pDTO) {
-        String username = securityContext.getUserPrincipal().getName();
-
-        // A lógica de verificar se o 'username' é autor está no Bean
-        publicacaoBean.update(id, pDTO.getTitulo(), pDTO.getResumo(), pDTO.getPalavrasChave(), username);
-        return Response.ok().build();
+    @RolesAllowed({"Membro", "Responsavel"})
+    public Response update(@PathParam("id") Long id, PublicacaoDetailDTO pDTO) {
+        try {
+            String username = securityContext.getUserPrincipal().getName();
+            publicacaoBean.update(id, pDTO, username);
+            return Response.ok().build();
+        } catch (OptimisticLockException e) {
+            // REAÇÃO EXIGIDA: Devolver 409 para o Nuxt mostrar o alerta vermelho
+            return Response.status(Response.Status.CONFLICT)
+                    .entity(e.getMessage())
+                    .build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.FORBIDDEN).entity(e.getMessage()).build();
+        } catch (Exception e) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     // EP18: Alterar Estado de Visibilidade (Confidencial/Público)
@@ -111,7 +121,6 @@ public class PublicacaoService {
         }
     }
 
-    // Extra: Criar Publicação (EP13)
     @POST
     @Path("/")
     @RolesAllowed({"Membro"})
@@ -123,7 +132,9 @@ public class PublicacaoService {
                 pDTO.getTipo(),
                 pDTO.getResumo(),
                 pDTO.getPalavrasChave(),
-                pDTO.isConfidencial()
+                pDTO.isConfidencial(),
+                pDTO.getAreaCientifica(),
+                username // <--- Faltava passar o username aqui!
         );
         return Response.status(Response.Status.CREATED).build();
     }
