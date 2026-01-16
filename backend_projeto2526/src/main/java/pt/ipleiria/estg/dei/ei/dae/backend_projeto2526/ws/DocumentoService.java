@@ -6,7 +6,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.jboss.resteasy.plugins.providers.multipart.InputPart;
 import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.DocumentBean;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.DocumentoBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Documento;
 
 import java.io.File;
@@ -21,14 +21,14 @@ import java.util.Map;
 public class DocumentoService {
 
     @EJB
-    private DocumentBean documentBean;
+    private DocumentoBean documentoBean;
 
     // Endpoint para Download
     @GET
     @Path("{id}/download")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
     public Response download(@PathParam("id") Long id) throws IOException {
-        Documento documento = documentBean.find(id);
+        Documento documento = documentoBean.find(id);
         if (documento == null) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
@@ -74,7 +74,7 @@ public class DocumentoService {
                 InputStream inputStream = inputPart.getBody(InputStream.class, null);
 
                 // Chamar o EJB para gravar
-                documentBean.create(inputStream, filename, mimeType, publicationId);
+                documentoBean.create(inputStream, filename, mimeType, publicationId);
 
             } catch (Exception e) {
                 return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
