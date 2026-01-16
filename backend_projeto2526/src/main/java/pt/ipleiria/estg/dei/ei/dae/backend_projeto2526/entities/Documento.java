@@ -9,10 +9,10 @@ import java.io.Serializable;
 @NamedQueries({
         @NamedQuery(
                 name = "getAllDocuments",
-                query = "SELECT d FROM Document d ORDER BY d.id"
+                query = "SELECT d FROM Documento d ORDER BY d.id"
         )
 })
-public class Document extends Versionable implements Serializable {
+public class Documento extends Versionable implements Serializable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO) // [cite: 955]
@@ -35,10 +35,10 @@ public class Document extends Versionable implements Serializable {
     @NotNull
     private Publicacao publicacao; // Associação com a Publicação
 
-    public Document() {
+    public Documento() {
     }
 
-    public Document(String filename, String filepath, String mimeType, Publicacao publicacao) {
+    public Documento(String filename, String filepath, String mimeType, Publicacao publicacao) {
         this.filename = filename;
         this.filepath = filepath;
         this.mimeType = mimeType;

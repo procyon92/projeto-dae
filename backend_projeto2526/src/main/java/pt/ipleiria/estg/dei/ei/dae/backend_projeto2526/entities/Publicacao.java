@@ -1,12 +1,9 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities;
 
-import jakarta.json.bind.annotation.JsonbDateFormat;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ComentarioDTO;
-
 
 import java.io.Serializable;
 import java.time.LocalDate;
@@ -32,7 +29,6 @@ public class Publicacao implements Serializable {
 
     @NotNull
     @PastOrPresent(message = "A data de publicação não pode ser superior à data atual") // Instrução Técnica
-    @JsonbDateFormat("yyyy-MM-dd") // Esta é a anotação padrão do Jakarta EE
     @Column(name = "data_publicacao")
     private LocalDate dataPublicacao;
 
@@ -77,6 +73,9 @@ public class Publicacao implements Serializable {
     @Version
     private int version;
 
+    @OneToMany(mappedBy = "publicacao", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<Documento> documentos = new ArrayList<>();
+
     public Publicacao() {
         this.autores = new ArrayList<>();
         this.comentarios = new ArrayList<>();
@@ -110,15 +109,10 @@ public class Publicacao implements Serializable {
         if (ratings == null || ratings.isEmpty()) {
             return 0.0;
         }
-        try {
-            return ratings.stream()
-                    .filter(r -> r != null) // Garante que não processa ratings nulos
-                    .mapToDouble(r -> r.getRating()) // Confirma se o getter é este mesmo!
-                    .average()
-                    .orElse(0.0);
-        } catch (Exception e) {
-            return 0.0; // Se houver erro no cálculo, devolve 0 em vez de Erro 500
-        }
+        return ratings.stream()
+                .mapToDouble(Rating::getValor) // Assumindo que Rating tem um getValue()
+                .average()
+                .orElse(0.0);
     }
 
     // --- GETTERS E SETTERS ---
@@ -147,20 +141,13 @@ public class Publicacao implements Serializable {
     public String getAreaCientifica() { return areaCientifica; }
     public void setAreaCientifica(String areaCientifica) { this.areaCientifica = areaCientifica; }
 
-    public void addDocument(Document document) {
-        document.setPublicacao(this);
-    }
-
-    public void removeDocument(Document document) {
-        document.setPublicacao(null);
-    }
 
     public PublicacaoDTO toDTO() {
         // Aqui estamos a instanciar o DTO e a passar-lhe os valores da entidade
         return new PublicacaoDTO(
                 this.id,
                 this.titulo,
-                this.dataPublicacao.toString(),
+                this.dataPublicacao,
                 this.tipo,
                 this.confidencial,
                 this.getNumeroComentarios(), // Vai buscar o tamanho da lista de comentários
@@ -175,7 +162,7 @@ public class Publicacao implements Serializable {
         PublicacaoDetailDTO dto = new PublicacaoDetailDTO(
                 this.id,
                 this.titulo,
-                this.dataPublicacao.toString(),
+                this.dataPublicacao,
                 this.tipo,
                 this.confidencial,
                 this.getNumeroComentarios(),
@@ -192,12 +179,23 @@ public class Publicacao implements Serializable {
         // 3. Transformamos a lista de objetos Tag numa lista de nomes (Strings) para o DTO
         this.tags.forEach(t -> dto.getTags().add(t.getNome())); // Assumindo que Tag tem getNome()
 
-        // 4. Transformamos a lista de objetos Comentario numa lista de Strings para o DTO
-        this.comentarios.forEach(c -> {
-            // Adicionamos apenas o texto do comentário, já que o DTO espera uma String
-            dto.getComentarios().add(c.getTexto());
-        });
+        // 4. Se tiveres DTOs para comentários, podes adicioná-los aqui também:
+        this.comentarios.forEach(c -> dto.getComentarios().add(ComentarioDTO.from(c)));
 
         return dto;
+    }
+
+    public List<Documento> getDocumentos() { return documentos; }
+
+    public void setDocumentos(List<Documento> documentos) { this.documentos = documentos; }
+
+    public void addDocument(Documento documento) {
+        documentos.add(documento);
+        documento.setPublicacao(this);
+    }
+
+    public void removeDocument(Documento documento) {
+        documentos.remove(documento);
+        documento.setPublicacao(null);
     }
 }
