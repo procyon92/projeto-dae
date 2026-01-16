@@ -21,7 +21,7 @@ public class UserBean {
     @PersistenceContext
     private EntityManager em;
 
-    // 1. Create Genérico
+    // 1. Create Genérico (Mantido igual)
     public void create(String username, String password, String name, String email, String role)
             throws MyEntityExistsException {
 
@@ -63,34 +63,30 @@ public class UserBean {
         return user;
     }
 
-    // 4. FindAll (Sem filtros)
+    // 4. FindAll
     public List<User> findAll() {
         return em.createQuery("SELECT u FROM User u ORDER BY u.name", User.class).getResultList();
     }
 
-    // 4.1 NOVO: FindAll com Filtro de Role (Para cumprir requisito de listagem
-    // filtrada)
+    // 4.1 FindAll com Filtro
     public List<User> findAll(String role) {
         if (role == null || role.isEmpty()) {
             return findAll();
         }
-
         Class<? extends User> userClass = getClassFromRole(role);
-
-        // Se o role for inválido, retornamos lista vazia (ou podíamos lançar erro)
         if (userClass == null) {
             return new ArrayList<>();
         }
-
-        // QUERY POLIMÓRFICA: TYPE(u) compara a classe da entidade
         return em.createQuery(
                 "SELECT u FROM User u WHERE TYPE(u) = :type ORDER BY u.name", User.class)
                 .setParameter("type", userClass)
                 .getResultList();
     }
 
-    // 5. Update (Com Lock Otimista)
-    public void update(String username, String password, String name, String email)
+    // --- MÉTODOS DE ATUALIZAÇÃO REFATORIZADOS ---
+
+    // 5. UpdateUser: Apenas dados de perfil (sem password)
+    public void updateUser(String username, String name, String email)
             throws MyEntityNotFoundException {
 
         User user = findOrFail(username);
@@ -98,20 +94,38 @@ public class UserBean {
 
         user.setName(name);
         user.setEmail(email);
-
-        if (password != null && !password.isEmpty()) {
-            user.setPassword(Hasher.hash(password));
-        }
+        // Nota: Não mexemos na password aqui. Segurança primeiro.
     }
 
-    // 6. Delete (SOFT DELETE)
+    // 6. UpdatePassword: Apenas segurança
+    public void updatePassword(String username, String oldPassword, String newPassword)
+            throws MyEntityNotFoundException {
+
+        User user = findOrFail(username);
+
+        // 6.1. Validar se a password antiga corresponde ao hash na BD
+        if (!Hasher.verify(oldPassword, user.getPassword())) {
+            // Utilizamos IllegalArgumentException. Deves ter um ExceptionMapper para mapear
+            // isto para HTTP 400 ou 403.
+            throw new IllegalArgumentException("A password antiga está incorreta.");
+        }
+
+        // 6.2. Lock Otimista antes da alteração crítica
+        em.lock(user, LockModeType.OPTIMISTIC);
+
+        // 6.3. Atualizar com o novo hash
+        user.setPassword(Hasher.hash(newPassword));
+    }
+
+    // 7. Toggle Active (Soft Delete)
     public void toggleActive(String username) throws MyEntityNotFoundException {
         User user = findOrFail(username);
         em.lock(user, LockModeType.OPTIMISTIC);
         user.setActive(!user.isActive());
     }
 
-    // Auxiliares
+    // --- AUXILIARES ---
+
     private boolean exists(String username) {
         Long count = em.createQuery(
                 "SELECT COUNT(u) FROM User u WHERE u.username = :username", Long.class)
@@ -133,12 +147,12 @@ public class UserBean {
         }
     }
 
-    // 7. Autenticação
+    // 8. Autenticação (Usado no Login)
     public User authenticate(String username, String password) {
         User user = find(username);
         if (user != null &&
                 Hasher.verify(password, user.getPassword()) &&
-                user.isActive()) {
+                user.isActive()) { // Garantir que user suspenso não faz login
             return user;
         }
         return null;
