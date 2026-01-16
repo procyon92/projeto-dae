@@ -20,7 +20,7 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
         this.comentarios = new ArrayList<>();
     }
 
-    public PublicacaoDetailDTO(Long id, String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, boolean confidencial, int numeroComentarios, double ratingMedia, int version, String resumo, String palavrasChave, String areaCientifica) {
+    public PublicacaoDetailDTO(Long id, String titulo, String dataPublicacao, TipoPublicacao tipo, boolean confidencial, int numeroComentarios, double ratingMedia, int version, String resumo, String palavrasChave, String areaCientifica) {
         super(id, titulo, dataPublicacao, tipo, confidencial, numeroComentarios, ratingMedia, areaCientifica, version);
         this.resumo = resumo;
         this.palavrasChave = palavrasChave;

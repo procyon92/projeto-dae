@@ -33,16 +33,16 @@ public class Document extends Versionable implements Serializable {
     @ManyToOne
     @JoinColumn(name = "publication_id", nullable = false)
     @NotNull
-    private Publication publication; // Associação com a Publicação
+    private Publicacao publicacao; // Associação com a Publicação
 
     public Document() {
     }
 
-    public Document(String filename, String filepath, String mimeType, Publication publication) {
+    public Document(String filename, String filepath, String mimeType, Publicacao publicacao) {
         this.filename = filename;
         this.filepath = filepath;
         this.mimeType = mimeType;
-        this.publication = publication;
+        this.publicacao = publicacao;
     }
 
     // Getters and Setters
@@ -58,6 +58,6 @@ public class Document extends Versionable implements Serializable {
     public String getMimeType() { return mimeType; }
     public void setMimeType(String mimeType) { this.mimeType = mimeType; }
 
-    public Publication getPublication() { return publication; }
-    public void setPublication(Publication publication) { this.publication = publication; }
+    public Publicacao getPublicacao() { return publicacao; }
+    public void setPublicacao(Publicacao publicacao) { this.publicacao = publicacao; }
 }

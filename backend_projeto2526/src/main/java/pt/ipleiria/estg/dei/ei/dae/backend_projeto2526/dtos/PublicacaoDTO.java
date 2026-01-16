@@ -8,7 +8,7 @@ import java.time.LocalDate;
 public class PublicacaoDTO implements Serializable {
     private Long id;
     private String titulo;
-    private LocalDate dataPublicacao;
+    private String dataPublicacao;
     private TipoPublicacao tipo;
     private boolean confidencial;
     private int numeroComentarios;
@@ -18,7 +18,7 @@ public class PublicacaoDTO implements Serializable {
 
     public PublicacaoDTO() {}
 
-    public PublicacaoDTO(Long id, String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, boolean confidencial, int numeroComentarios, double ratingMedio, String areaCientifica, int version) {
+    public PublicacaoDTO(Long id, String titulo, String dataPublicacao, TipoPublicacao tipo, boolean confidencial, int numeroComentarios, double ratingMedio, String areaCientifica, int version) {
         this.id = id;
         this.titulo = titulo;
         this.dataPublicacao = dataPublicacao;
@@ -35,8 +35,8 @@ public class PublicacaoDTO implements Serializable {
     public void setId(Long id) { this.id = id; }
     public String getTitulo() { return titulo; }
     public void setTitulo(String titulo) { this.titulo = titulo; }
-    public LocalDate getDataPublicacao() { return dataPublicacao; }
-    public void setDataPublicacao(LocalDate dataPublicacao) { this.dataPublicacao = dataPublicacao; }
+    public String getDataPublicacao() { return dataPublicacao; }
+    public void setDataPublicacao(String dataPublicacao) { this.dataPublicacao = dataPublicacao; }
     public TipoPublicacao getTipo() { return tipo; }
     public void setTipo(TipoPublicacao tipo) { this.tipo = tipo; }
     public boolean isConfidencial() { return confidencial; }
