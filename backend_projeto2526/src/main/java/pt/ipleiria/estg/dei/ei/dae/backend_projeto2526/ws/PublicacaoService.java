@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 @Path("publicacoes")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-@Authenticated // Garante que o utilizador tem um token válido (Ficha 6)
+@Authenticated // Exige token para todos os métodos
 public class PublicacaoService {
 
     @EJB
@@ -29,15 +29,14 @@ public class PublicacaoService {
     @Context
     private SecurityContext securityContext;
 
-    // EP14: Listagem Geral (com suporte a paginação e filtros via QueryParams)
+    // EP14: Listagem Geral - Todos os roles podem ver
     @GET
     @Path("/")
-    @RolesAllowed({"Membro", "Responsavel"})
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getAllPublicacoes(
             @QueryParam("page") @DefaultValue("1") int page,
             @QueryParam("size") @DefaultValue("10") int size) {
 
-        // O Bean deve retornar a lista filtrada (não confidenciais para membros)
         var publicacoes = publicacaoBean.getAll(page, size);
         List<PublicacaoDTO> dtos = publicacoes.stream()
                 .map(Publicacao::toDTO)
@@ -46,10 +45,10 @@ public class PublicacaoService {
         return Response.ok(dtos).build();
     }
 
-    // EP15: Consultar Detalhes de uma Publicação
+    // EP15: Detalhes - Todos os roles podem ver
     @GET
     @Path("{id}")
-    @RolesAllowed({"Membro", "Responsavel"})
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getPublicacaoDetails(@PathParam("id") Long id) {
         Publicacao p = publicacaoBean.find(id);
         if (p == null) {
@@ -58,84 +57,78 @@ public class PublicacaoService {
         return Response.ok(p.toDetailDTO()).build();
     }
 
-    // EP16: Consultar "Minhas Publicações" (Baseado no utilizador autenticado)
+    // EP16: Consultar "Minhas Publicações" - Apenas Colaboradores
     @GET
     @Path("me")
-    @RolesAllowed({"Membro"})
+    @RolesAllowed({"Colaborador, Responsavel, Administrador"})
     public Response getMyPublicacoes() {
         String username = securityContext.getUserPrincipal().getName();
         var publicacoes = publicacaoBean.getPublicacoesByAutor(username);
         return Response.ok(publicacoes.stream().map(Publicacao::toDTO).collect(Collectors.toList())).build();
     }
 
-    // EP17: Editar Conteúdo (Resumo/Tags) - Regra: Apenas o Autor pode editar
+    // EP17: Editar - Colaborador (as suas) ou Responsavel/Admin (todas)
     @PUT
     @Path("{id}")
-    @RolesAllowed({"Membro", "Responsavel"})
+    @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
     public Response update(@PathParam("id") Long id, PublicacaoDetailDTO pDTO) {
         try {
             String username = securityContext.getUserPrincipal().getName();
             publicacaoBean.update(id, pDTO, username);
             return Response.ok().build();
         } catch (OptimisticLockException e) {
-            // REAÇÃO EXIGIDA: Devolver 409 para o Nuxt mostrar o alerta vermelho
-            return Response.status(Response.Status.CONFLICT)
-                    .entity(e.getMessage())
-                    .build();
+            return Response.status(Response.Status.CONFLICT).entity(e.getMessage()).build();
         } catch (SecurityException e) {
             return Response.status(Response.Status.FORBIDDEN).entity(e.getMessage()).build();
-        } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
         }
     }
 
-    // EP18: Alterar Estado de Visibilidade (Confidencial/Público)
+    // EP18: Visibilidade - Apenas Responsavel ou Admin
     @PATCH
     @Path("{id}/visibilidade")
-    @RolesAllowed({"Responsavel"})
+    @RolesAllowed({"Responsavel", "Administrador"})
     public Response toggleVisibility(@PathParam("id") Long id, @QueryParam("confidencial") boolean confidencial) {
         publicacaoBean.updateVisibility(id, confidencial);
         return Response.ok().build();
     }
 
-    // EP19: Consultar Publicações Ocultas/Confidenciais
+    // EP19: Consultar Ocultas - Apenas Responsavel ou Admin
     @GET
     @Path("confidenciais")
-    @RolesAllowed({"Responsavel"})
+    @RolesAllowed({"Responsavel", "Administrador"})
     public Response getConfidencialPublicacoes() {
         var confidenciais = publicacaoBean.getConfidenciais();
         return Response.ok(confidenciais.stream().map(Publicacao::toDTO).collect(Collectors.toList())).build();
     }
 
-    @DELETE
-    @Path("{id}")
-    @RolesAllowed({"Membro", "Responsavel"}) // Primeiro nível de filtro
-    public Response delete(@PathParam("id") Long id) {
-        try {
-            publicacaoBean.delete(id);
-            return Response.ok().build();
-        } catch (SecurityException e) {
-            return Response.status(Response.Status.FORBIDDEN) // Erro 403
-                    .entity(e.getMessage())
-                    .build();
-        }
-    }
-
+    // EP20: Criar - Apenas Colaboradores
     @POST
     @Path("/")
-    @RolesAllowed({"Membro"})
+    @RolesAllowed({"Colaborador"})
     public Response create(PublicacaoDetailDTO pDTO) {
         String username = securityContext.getUserPrincipal().getName();
         publicacaoBean.create(
                 pDTO.getTitulo(),
-                pDTO.getDataPublicacao(),
+                pDTO.getDataPublicacao(), // Agora como String no DTO
                 pDTO.getTipo(),
                 pDTO.getResumo(),
                 pDTO.getPalavrasChave(),
                 pDTO.isConfidencial(),
                 pDTO.getAreaCientifica(),
-                username // <--- Faltava passar o username aqui!
+                username
         );
         return Response.status(Response.Status.CREATED).build();
+    }
+
+    @DELETE
+    @Path("{id}")
+    @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
+    public Response delete(@PathParam("id") Long id) {
+        try {
+            publicacaoBean.delete(id);
+            return Response.ok().build();
+        } catch (SecurityException e) {
+            return Response.status(Response.Status.FORBIDDEN).entity(e.getMessage()).build();
+        }
     }
 }

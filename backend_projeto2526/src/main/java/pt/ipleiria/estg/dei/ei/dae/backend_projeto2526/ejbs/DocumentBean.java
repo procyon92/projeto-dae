@@ -4,7 +4,7 @@ import jakarta.ejb.Stateless;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Document;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publication;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,8 +27,8 @@ public class DocumentBean {
             throws IOException, IllegalArgumentException {
 
         // 1. Validar se a Publicação existe (Regra de Integridade)
-        Publication publication = em.find(Publication.class, publicationId);
-        if (publication == null) {
+        Publicacao publicacao = em.find(Publicacao.class, publicationId);
+        if (publicacao == null) {
             throw new IllegalArgumentException("Publicação com ID " + publicationId + " não encontrada.");
         }
 
@@ -50,10 +50,10 @@ public class DocumentBean {
 
         // 5. Atualizar a Base de Dados (Apenas Metadados)
         // Guardamos o caminho físico (filePath) e associamos à publicação
-        Document document = new Document(filename, filePath.toString(), mimeType, publication);
+        Document document = new Document(filename, filePath.toString(), mimeType, publicacao);
 
-        publication.addDocument(document); // O método helper que criámos na entidade
-        em.merge(publication); // O CascadeType.ALL vai persistir o documento automaticamente
+        publicacao.addDocument(document); // O método helper que criámos na entidade
+        em.merge(publicacao); // O CascadeType.ALL vai persistir o documento automaticamente
     }
 
     public Document find(Long id) {

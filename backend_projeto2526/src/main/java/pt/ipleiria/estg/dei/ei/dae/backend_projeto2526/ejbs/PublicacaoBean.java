@@ -8,8 +8,11 @@ import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceContext;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -24,18 +27,22 @@ public class PublicacaoBean {
 
     // Criar uma nova publicação
     // EP13: Criar uma nova publicação com associação automática do autor
-    public void create(String titulo, LocalDate data, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
+    public void create(String titulo, String dataStr, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
 
-        // 1. Validação manual programática (Defesa do Domínio)
+        // 1. Converter a String para LocalDate
+        // Assume o formato ISO (yyyy-MM-dd), ex: "2024-01-16"
+        LocalDate data = LocalDate.parse(dataStr);
+
+        // 2. Validação manual programática
         if (data != null && data.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("A data da publicação não pode ser futura.");
         }
 
-        // 2. Criar a instância
+        // 3. Criar a instância (Passas a 'data' já convertida para o construtor)
         Publicacao publicacao = new Publicacao(titulo, data, tipo, resumo, palavrasChave, confidencial, areaCientifica);
 
         // 3. REGRA CRÍTICA: Associar o criador como autor para não violar o @NotEmpty
-        pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User autor = em.find(pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User.class, usernameLogado);
+        User autor = em.find(pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User.class, usernameLogado);
         if (autor == null) {
             throw new EntityNotFoundException("Utilizador não encontrado para associar como autor.");
         }
@@ -64,7 +71,7 @@ public class PublicacaoBean {
                 .anyMatch(a -> a.getUsername().equals(usernameLogado));
 
         // 3. Regra de Ouro: Se não for autor E não for Administrador/Responsável, nega o acesso
-        if (!isAutor && !sessionContext.isCallerInRole("Responsavel")) {
+        if (!isAutor && !sessionContext.isCallerInRole("Administrador")) {
             throw new SecurityException("Não tem permissões para remover esta publicação.");
         }
 
@@ -132,10 +139,14 @@ public class PublicacaoBean {
         // 5. ATUALIZAÇÃO DE RELAÇÕES (Tags)
         // Certifica-te que o PublicacaoDetailDTO tem um getTags() que devolve List<TagDTO>
         if (pDTO.getTags() != null) {
-            p.getTags().clear();
-            for (TagDTO tagDTO : pDTO.getTags()) {
-                // Importante: Tag deve ser a tua Entidade
-                Tag t = em.find(Tag.class, tagDTO.getId());
+            p.getTags().clear(); // Remove as associações antigas
+
+            for (String tagName : pDTO.getTags()) { // O DTO traz Strings (nomes das tags)
+                // Procuramos a entidade Tag na base de dados pelo NOME
+                Tag t = em.createQuery("SELECT t FROM Tag t WHERE t.nome = :nome", Tag.class)
+                        .setParameter("nome", tagName)
+                        .getSingleResult();
+
                 if (t != null) {
                     p.getTags().add(t);
                 }
