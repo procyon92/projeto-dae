@@ -1,5 +1,6 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos;
 
+import org.hibernate.Hibernate; // Necessário para resolver o Proxy
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
 import java.io.Serializable;
 import java.util.List;
@@ -8,27 +9,19 @@ import java.util.stream.Collectors;
 public class UserDTO implements Serializable {
 
     private String username;
-    
-    // A password viaja aqui apenas no Login ou Criação. 
-    // Nunca é enviada do servidor para o cliente (ver método from).
-    private String password; 
-    
+    // REMOVIDO: private String password; -> Regra de Ouro: Segurança por Design
     private String name;
-    
     private String email;
-    
-    private String role; // "Administrator", "Colaborador", "Responsavel"
-    
-    private boolean active; // Suporte para soft-delete/suspensão
+    private String role; // Administrator, Member, etc.
+    private boolean active; // Requisito do Enunciado (Soft-delete)
 
-    // --- 1. Construtor Vazio (Essencial para serialização JSON) ---
+    // --- 1. Construtor Vazio ---
     public UserDTO() {
     }
 
-    // --- 2. Construtor Completo ---
-    public UserDTO(String username, String password, String name, String email, String role, boolean active) {
+    // --- 2. Construtor Completo (Sem password) ---
+    public UserDTO(String username, String name, String email, String role, boolean active) {
         this.username = username;
-        this.password = password;
         this.name = name;
         this.email = email;
         this.role = role;
@@ -39,12 +32,11 @@ public class UserDTO implements Serializable {
     public static UserDTO from(User user) {
         return new UserDTO(
                 user.getUsername(),
-                null, // SEGURANÇA: Password nunca é devolvida ao cliente
                 user.getName(),
                 user.getEmail(),
-                // Ficha 7/4: Assume que tens classes filhas (Ex: Administrator extends User)
-                // Se usares apenas uma tabela com um atributo 'role', usa user.getRole()
-                user.getClass().getSimpleName(), 
+                // CORREÇÃO CRÍTICA (Ficha 7):
+                // Garante que obtemos o nome real da classe e não o do Proxy do Hibernate
+                Hibernate.getClass(user).getSimpleName(), 
                 user.isActive()
         );
     }
@@ -56,53 +48,20 @@ public class UserDTO implements Serializable {
                 .collect(Collectors.toList());
     }
 
-    // --- Getters e Setters ---
+    // --- Getters e Setters (Sem getPassword/setPassword) ---
+    
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
 
-    public String getUsername() {
-        return username;
-    }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
 
-    public void setUsername(String username) {
-        this.username = username;
-    }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
-    public String getPassword() {
-        return password;
-    }
+    public String getRole() { return role; }
+    public void setRole(String role) { this.role = role; }
 
-    public void setPassword(String password) {
-        this.password = password;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public String getRole() {
-        return role;
-    }
-
-    public void setRole(String role) {
-        this.role = role;
-    }
-
-    public boolean isActive() {
-        return active;
-    }
-
-    public void setActive(boolean active) {
-        this.active = active;
-    }
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 }
