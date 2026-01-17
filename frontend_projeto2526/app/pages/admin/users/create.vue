@@ -79,17 +79,16 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup>
 import { useUsersStore } from '~/stores/users-store'
-import type { User } from '~/stores/users-store' // Importar a interface
 
 const usersStore = useUsersStore()
 const router = useRouter()
 
 const message = ref('')
 
-// Estado reativo do formulário tipado
-const userForm = reactive<User>({
+// Estado reativo sem tipagem explícita
+const userForm = reactive({
   username: '',
   password: '',
   name: '',
@@ -102,14 +101,15 @@ async function create() {
   message.value = ''
   
   try {
-    // Chama a ação da Store
+    // Chama a ação da Store (que já convertemos para JS)
     await usersStore.createUser(userForm)
     
     // Sucesso: Redireciona para a lista
     router.push('/admin/users')
     
-  } catch (error: any) {
-    // Tratamento de erros HTTP (Ficha 5/Geral)
+  } catch (error) {
+    // Tratamento de erros HTTP
+    // Nota: Em JS puro, o acesso a propriedades opcionais (?) funciona igual
     if (error.response?.status === 409) {
       message.value = `O username "${userForm.username}" já existe.`
     } else {

@@ -65,13 +65,13 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup>
 import { useAuthStore } from '~/stores/auth-store'
 
 const authStore = useAuthStore()
 const router = useRouter()
 
-// Variáveis reativas
+// Variáveis reativas (funcionam igual em JS)
 const username = ref('')
 const password = ref('')
 const loading = ref(false)
@@ -94,11 +94,12 @@ async function handleLogin() {
       router.push('/')
     }
 
-  } catch (error: any) {
+  } catch (error) {
     // 3. Tratamento de Erros conforme Ficha 5/Geral
     console.error("Erro de Login:", error)
     
     // Verifica se é erro 401 (Credenciais Erradas) ou outro (Servidor em baixo)
+    // O optional chaining (?.) funciona nativamente em JS moderno
     if (error.response?.status === 401) {
       errorMessage.value = 'Username ou password incorretos.'
     } else if (error.response?.status === 403) {

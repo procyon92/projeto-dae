@@ -70,6 +70,7 @@
         <button type="submit" class="btn btn-success me-2">
           <i class="bi bi-check-lg"></i> Guardar Alterações
         </button>
+        
         <nuxt-link to="/admin/users" class="btn btn-secondary">
           Cancelar
         </nuxt-link>
@@ -94,38 +95,38 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup>
 import { useUsersStore } from "~/stores/users-store";
-import type { User } from "~/stores/users-store";
 
-const route = useRoute(); // Para ir buscar o parâmetro do URL
+const route = useRoute(); 
 const router = useRouter();
 const usersStore = useUsersStore();
 
 const message = ref("");
 const messageType = ref("info");
 
-// Username vindo do URL /admin/users/joao123
-const targetUsername = route.params.username as string;
+// Em JS, o acesso a route.params.username é direto
+const targetUsername = route.params.username;
 
-// Estado inicial vazio
-const userForm = reactive<User>({
+// Estado inicial reativo (sem tipagem <User>)
+const userForm = reactive({
   username: "",
   name: "",
   email: "",
   role: "",
   active: false,
-  password: "", // Começa vazia
+  password: "", 
 });
 
 onMounted(async () => {
   // 1. Tentar buscar da store local
   let user = usersStore.getUserByUsername(targetUsername);
 
-  // 2. Se não existir (ex: entrou direto pelo link), buscar à API
+  // 2. Se não existir na store, recarregar a lista da API
+  // (Num cenário ideal teríamos um fetchUser(username), mas o fetchUsers serve para o projeto)
   if (!user) {
     try {
-      await usersStore.fetchUsers(); // Ou criar um método fetchOne(username) na store
+      await usersStore.fetchUsers(); 
       user = usersStore.getUserByUsername(targetUsername);
     } catch (e) {
       message.value = "Utilizador não encontrado.";
@@ -136,11 +137,12 @@ onMounted(async () => {
 
   // 3. Preencher o formulário
   if (user) {
-    // Copiar valores para não alterar a store diretamente antes de gravar
+    // Copia as propriedades do user para o form
     Object.assign(userForm, user);
-    userForm.password = ""; // Limpar a password por segurança/UX
+    userForm.password = ""; // Limpar a password por segurança
   } else {
-    router.push("/admin/users"); // Redireciona se não encontrar
+    // Se mesmo após o fetch não existir, voltar à lista
+    router.push("/admin/users"); 
   }
 });
 
@@ -148,15 +150,12 @@ async function update() {
   message.value = "";
 
   try {
-    // Se a password estiver vazia, removemos do objeto ou enviamos null/vazia
-    // O Backend (UserBean) já tem lógica para ignorar passwords vazias.
-
+    // A store em JS aceita o objeto userForm diretamente
     await usersStore.updateUser(userForm);
 
     message.value = "Utilizador atualizado com sucesso!";
     messageType.value = "success";
 
-    // Opcional: Voltar à lista após 1.5s
     setTimeout(() => router.push("/admin/users"), 1500);
   } catch (error) {
     message.value = "Erro ao atualizar. Verifique os dados.";
@@ -167,13 +166,17 @@ async function update() {
 async function toggleStatus() {
   try {
     await usersStore.toggleUserStatus(userForm.username);
-    userForm.active = !userForm.active; // Atualiza visualmente
+    
+    // Atualização otimista da UI (a store já deve ter atualizado, mas reforçamos)
+    userForm.active = !userForm.active; 
+    
     message.value = `Estado alterado para: ${
       userForm.active ? "Ativo" : "Suspenso"
     }`;
     messageType.value = "warning";
   } catch (e) {
     message.value = "Erro ao alterar estado.";
+    messageType.value = "danger";
   }
 }
 </script>
