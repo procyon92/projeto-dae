@@ -1,27 +1,7 @@
 import { defineStore } from "pinia";
 
-// 1. Interfaces (Tipagem forte ajuda a evitar erros de DTO)
-interface User {
-  username: string;
-  name: string;
-  email: string;
-  role: string;
-  active: boolean;
-}
-
-interface PasswordUpdate {
-  currentPassword: string;
-  newPassword: string;
-  confirmationPassword: string;
-}
-
-interface AuthState {
-  token: string | null;
-  user: User | null;
-}
-
 export const useAuthStore = defineStore("auth", {
-  state: (): AuthState => ({
+  state: () => ({
     token: null,
     user: null,
   }),
@@ -36,13 +16,13 @@ export const useAuthStore = defineStore("auth", {
   },
 
   actions: {
-    async login(username: string, password: string) {
+    async login(username, password) {
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
 
       try {
         // Rota corrigida: /auth/login
-        const response = await $fetch<string>(`${api}/auth/login`, {
+        const response = await $fetch(`${api}/auth/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: { username, password },
@@ -71,7 +51,7 @@ export const useAuthStore = defineStore("auth", {
 
       try {
         // CORREÇÃO CRÍTICA: A rota no backend é /auth/user
-        const userProfile = await $fetch<User>(`${api}/auth/user`, {
+        const userProfile = await $fetch(`${api}/auth/user`, {
           headers: {
             Authorization: `Bearer ${this.token}`,
           },
@@ -84,13 +64,13 @@ export const useAuthStore = defineStore("auth", {
     },
 
     // --- NOVA FUNCIONALIDADE: Atualizar Perfil ---
-    async updateProfile(profileData: Partial<User>) {
+    async updateProfile(profileData) {
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
 
       try {
         // PATCH para atualizar dados simples (Nome, Email)
-        const updatedUser = await $fetch<User>(`${api}/auth/user`, {
+        const updatedUser = await $fetch(`${api}/auth/user`, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -108,7 +88,7 @@ export const useAuthStore = defineStore("auth", {
     },
 
     // --- NOVA FUNCIONALIDADE: Mudar Password ---
-    async changePassword(passwordData: PasswordUpdate) {
+    async changePassword(passwordData) {
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
 
