@@ -1,5 +1,7 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
 
+import jakarta.annotation.Resource;
+import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -19,6 +21,9 @@ public class DocumentoBean {
     @PersistenceContext
     private EntityManager em;
 
+    @Resource
+    private SessionContext sessionContext;
+
     // NOTA TÉCNICA: Em ambiente real, isto estaria numa variável de ambiente.
     // Para o projeto, vamos usar uma pasta na tua diretoria de utilizador para evitar erros de permissão.
     private static final String UPLOAD_DIR = System.getProperty("user.home") + "/academics/uploads";
@@ -30,6 +35,16 @@ public class DocumentoBean {
         Publicacao publicacao = em.find(Publicacao.class, publicationId);
         if (publicacao == null) {
             throw new IllegalArgumentException("Publicação com ID " + publicationId + " não encontrada.");
+        }
+
+        String usernameLogado = sessionContext.getCallerPrincipal().getName();
+
+        // Verifica se é Autor
+        boolean isAutor = publicacao.getAutores().stream()
+                .anyMatch(u -> u.getUsername().equals(usernameLogado));
+
+        if (!isAutor) {
+            throw new SecurityException("Permissão negada: Apenas autores podem adicionar documentos a esta publicação.");
         }
 
         // 2. Preparar o Sistema de Ficheiros
@@ -59,10 +74,46 @@ public class DocumentoBean {
         return em.find(Documento.class, id);
     }
 
+    public Documento findForDownload(Long id) throws SecurityException {
+        Documento documento = em.find(Documento.class, id);
+
+        if (documento == null) {
+            return null;
+        }
+
+        String usernameLogado = sessionContext.getCallerPrincipal().getName();
+        if (usernameLogado == null) {
+            throw new SecurityException("Precisa de estar autenticado para descarregar ficheiros.");
+        }
+
+        // 2. Verificar Confidencialidade
+        Publicacao publicacao = documento.getPublicacao();
+        if (publicacao.isConfidencial()) {
+            boolean isAdmin = sessionContext.isCallerInRole("Administrator") || sessionContext.isCallerInRole("Responsavel");
+            boolean isAutor = publicacao.getAutores().stream().anyMatch(u -> u.getUsername().equals(usernameLogado));
+
+            if (!isAdmin && !isAutor) {
+                throw new SecurityException("Este documento pertence a uma publicação confidencial.");
+            }
+        }
+        // Se a publicação for pública, qualquer utilizador autenticado passa aqui.
+        return documento;
+    }
+
     public void delete(Long id) {
         Documento documento = em.find(Documento.class, id);
         if (documento == null) {
             throw new IllegalArgumentException("Documento não encontrado com o ID: " + id);
+        }
+
+        String usernameLogado = sessionContext.getCallerPrincipal().getName();
+        boolean isAdmin = sessionContext.isCallerInRole("Administrator");
+
+        boolean isAutor = documento.getPublicacao().getAutores().stream()
+                .anyMatch(u -> u.getUsername().equals(usernameLogado));
+
+        if (!isAdmin && !isAutor) {
+            throw new SecurityException("Permissão negada: Não é o autor do documento nem Administrador.");
         }
 
         // 1. Apagar o Ficheiro Físico do Disco
