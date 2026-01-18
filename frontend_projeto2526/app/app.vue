@@ -1,10 +1,12 @@
-<script setup lang="ts">
+<script setup>
+import { onMounted } from 'vue'
 import { useAuthStore } from '~/stores/auth-store'
 
 const authStore = useAuthStore()
 
 // Lógica da Ficha 8:
-// Ao montar a aplicação (F5 ou primeira visita), verifica se existe token no localStorage
+// onMounted só acontece no browser, por isso o localStorage está disponível.
+// Isto restaura a sessão se o utilizador fizer Refresh (F5)
 onMounted(() => {
   authStore.checkAuth()
 })

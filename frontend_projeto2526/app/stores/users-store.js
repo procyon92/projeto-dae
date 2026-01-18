@@ -1,21 +1,10 @@
 import { defineStore } from "pinia";
 import { useAuthStore } from "./auth-store";
 
-// 1. Definir a estrutura do Utilizador (igual ao DTO do Java)
-// Nota: Em projetos grandes, isto ficaria num ficheiro types/index.ts
-export interface User {
-  username: string;
-  name: string;
-  email: string;
-  role: string;
-  active: boolean;
-  password?: string; // Opcional, usado apenas na criação
-}
-
 export const useUsersStore = defineStore("users", {
   state: () => ({
-    // 2. Casting Explícito: "Isto é uma lista vazia, mas vai conter objetos User"
-    users: [] as User[],
+    // Removemos o 'as User[]'
+    users: [],
   }),
 
   actions: {
@@ -25,8 +14,8 @@ export const useUsersStore = defineStore("users", {
       const api = config.public.apiBase;
 
       try {
-        // 3. Generic no $fetch: Informa que a API retorna uma lista de Users
-        const data = await $fetch<User[]>(`${api}/users`, {
+        // Removemos o genérico <User[]>
+        const data = await $fetch(`${api}/users`, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${authStore.token}`,
@@ -39,8 +28,8 @@ export const useUsersStore = defineStore("users", {
       }
     },
 
-    // 5. Atualizar Utilizador (PUT /users/{username})
-    async updateUser(userDTO: User) {
+    // Removemos a tipagem (userDTO: User)
+    async updateUser(userDTO) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
@@ -68,8 +57,8 @@ export const useUsersStore = defineStore("users", {
       }
     },
 
-    // 4. Tipagem do argumento 'userDTO'
-    async createUser(userDTO: User) {
+    // Removemos a tipagem
+    async createUser(userDTO) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
@@ -90,8 +79,8 @@ export const useUsersStore = defineStore("users", {
       }
     },
 
-    // 5. Tipagem do argumento 'username' (string)
-    async toggleUserStatus(username: string) {
+    // Removemos a tipagem (username: string)
+    async toggleUserStatus(username) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
@@ -104,7 +93,6 @@ export const useUsersStore = defineStore("users", {
           },
         });
 
-        // Como 'users' agora é User[], o TypeScript sabe que 'u' tem a propriedade 'username'
         const user = this.users.find((u) => u.username === username);
         if (user) {
           user.active = !user.active;
@@ -115,8 +103,8 @@ export const useUsersStore = defineStore("users", {
       }
     },
 
-    // 6. Tipagem do argumento e retorno
-    getUserByUsername(username: string): User | undefined {
+    // Removemos a tipagem e o retorno explícito
+    getUserByUsername(username) {
       return this.users.find((u) => u.username === username);
     },
   },

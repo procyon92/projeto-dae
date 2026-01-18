@@ -1,136 +1,120 @@
 <template>
   <div class="container mt-5">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-      <h2>Gestão de Utilizadores</h2>
-      <nuxt-link to="/admin/users/create" class="btn btn-primary">
-        <i class="bi bi-person-plus-fill"></i> Novo Utilizador
-      </nuxt-link>
-    </div>
+    <h2>Criar Novo Utilizador</h2>
+    
+    <form @submit.prevent="create" class="row g-3 mt-2">
+      
+      <div class="col-md-6">
+        <label for="username" class="form-label">Username *</label>
+        <input 
+          v-model="userForm.username" 
+          type="text" 
+          class="form-control" 
+          id="username" 
+          required 
+          :disabled="false" 
+        >
+      </div>
 
-    <div v-if="message" :class="`alert alert-${messageType}`" role="alert">
-      {{ message }}
-    </div>
+      <div class="col-md-6">
+        <label for="password" class="form-label">Password *</label>
+        <input 
+          v-model="userForm.password" 
+          type="password" 
+          class="form-control" 
+          id="password" 
+          required
+        >
+      </div>
 
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <table class="table table-hover align-middle">
-          <thead class="table-light">
-            <tr>
-              <th>Username</th>
-              <th>Nome</th>
-              <th>Email</th>
-              <th>Papel (Role)</th>
-              <th>Estado</th>
-              <th class="text-end">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="user in usersStore.users" :key="user.username">
-              <td>{{ user.username }}</td>
-              <td>{{ user.name }}</td>
-              <td>{{ user.email }}</td>
-              <td>
-                <span :class="getRoleBadgeClass(user.role)">
-                  {{ user.role }}
-                </span>
-              </td>
-              <td>
-                <span v-if="user.active" class="badge bg-success">Ativo</span>
-                <span v-else class="badge bg-danger">Suspenso</span>
-              </td>
-              <td class="text-end">
-                <nuxt-link
-                  :to="`/admin/users/${user.username}`"
-                  class="btn btn-sm btn-outline-secondary me-2"
-                >
-                  Editar
-                </nuxt-link>
+      <div class="col-12">
+        <label for="name" class="form-label">Nome Completo *</label>
+        <input 
+          v-model="userForm.name" 
+          type="text" 
+          class="form-control" 
+          id="name" 
+          required
+        >
+      </div>
 
-                <button
-                  @click="toggleStatus(user)"
-                  class="btn btn-sm"
-                  :class="
-                    user.active ? 'btn-outline-danger' : 'btn-outline-success'
-                  "
-                >
-                  {{ user.active ? "Suspender" : "Ativar" }}
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="col-12">
+        <label for="email" class="form-label">Email *</label>
+        <input 
+          v-model="userForm.email" 
+          type="email" 
+          class="form-control" 
+          id="email" 
+          required
+        >
+      </div>
 
-        <div v-if="usersStore.users.length === 0" class="text-center py-3">
-          <span class="text-muted">A carregar utilizadores...</span>
+      <div class="col-md-4">
+        <label for="role" class="form-label">Tipo de Utilizador *</label>
+        <select v-model="userForm.role" class="form-select" id="role" required>
+          <option value="" disabled>Selecione uma opção...</option>
+          <option value="Colaborador">Colaborador (Membro)</option>
+          <option value="Responsavel">Responsável (Membro)</option>
+          <option value="Administrator">Administrador</option>
+        </select>
+        <div class="form-text">
+          Define as permissões de acesso do utilizador.
         </div>
       </div>
-    </div>
+
+      <div class="col-12 mt-4">
+        <button type="submit" class="btn btn-primary me-2">
+          <i class="bi bi-save"></i> Criar Utilizador
+        </button>
+        <nuxt-link to="/admin/users" class="btn btn-secondary">
+          Cancelar
+        </nuxt-link>
+      </div>
+
+      <div v-if="message" class="alert alert-danger mt-3" role="alert">
+        {{ message }}
+      </div>
+
+    </form>
   </div>
 </template>
 
 <script setup>
-import { useUsersStore } from "~/stores/users-store";
-import { useAuthStore } from "~/stores/auth-store";
+import { useUsersStore } from '~/stores/users-store'
 
-const usersStore = useUsersStore();
-const authStore = useAuthStore();
-const message = ref("");
-const messageType = ref("info");
+const usersStore = useUsersStore()
+const router = useRouter()
 
-// 1. Carregar dados ao montar a página
-onMounted(async () => {
-  // Segurança Extra Frontend: Se não for admin, chuta para fora
-  if (!authStore.isAdmin) {
-    navigateTo("/");
-    return;
-  }
+const message = ref('')
 
+// Estado reativo sem tipagem explícita
+const userForm = reactive({
+  username: '',
+  password: '',
+  name: '',
+  email: '',
+  role: '', // Inicialmente vazio para forçar escolha
+  active: true
+})
+
+async function create() {
+  message.value = ''
+  
   try {
-    await usersStore.fetchUsers();
-  } catch (e) {
-    message.value = "Erro ao carregar lista de utilizadores.";
-    messageType.value = "danger";
-  }
-});
-
-// 2. Lógica de UI para Badges
-function getRoleBadgeClass(role) {
-  switch (role) {
-    case "Administrator":
-      return "badge bg-dark";
-    case "Administrador":
-      return "badge bg-dark"; // Caso tenhas traduzido
-    case "Colaborador":
-      return "badge bg-info text-dark";
-    case "Responsavel":
-      return "badge bg-warning text-dark";
-    default:
-      return "badge bg-secondary";
-  }
-}
-
-// 3. Ação de Suspender/Ativar
-async function toggleStatus(user) {
-  if (
-    !confirm(
-      `Tem a certeza que deseja ${
-        user.active ? "suspender" : "ativar"
-      } o utilizador ${user.username}?`
-    )
-  ) {
-    return;
-  }
-
-  try {
-    await usersStore.toggleUserStatus(user.username);
-    message.value = `Utilizador ${user.username} atualizado com sucesso.`;
-    messageType.value = "success";
-
-    // Limpa a mensagem após 3 segundos
-    setTimeout(() => (message.value = ""), 3000);
-  } catch (e) {
-    message.value = "Erro ao alterar estado do utilizador.";
-    messageType.value = "danger";
+    // Chama a ação da Store (que já convertemos para JS)
+    await usersStore.createUser(userForm)
+    
+    // Sucesso: Redireciona para a lista
+    router.push('/admin/users')
+    
+  } catch (error) {
+    // Tratamento de erros HTTP
+    // Nota: Em JS puro, o acesso a propriedades opcionais (?) funciona igual
+    if (error.response?.status === 409) {
+      message.value = `O username "${userForm.username}" já existe.`
+    } else {
+      message.value = 'Erro ao criar utilizador. Verifique os dados.'
+    }
   }
 }
 </script>
