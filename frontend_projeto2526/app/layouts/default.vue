@@ -27,7 +27,7 @@
               </nuxt-link>
             </li>
 
-            <li class="nav-item">
+            <li class="nav-item" v-if="authStore.isAuthenticated">
               <nuxt-link
                 class="nav-link"
                 active-class="active"
@@ -49,7 +49,7 @@
               </a>
               <ul class="dropdown-menu shadow">
                 <li>
-                  <nuxt-link class="dropdown-item" to="/admin/users">
+                  <nuxt-link class="dropdown-item" to="/admin/utilizadores">
                     <i class="bi bi-people-fill me-2 text-primary"></i>Gestão de
                     Utilizadores
                   </nuxt-link>
@@ -79,8 +79,9 @@
                   <span class="fw-bold">{{
                     authStore.user?.name || authStore.user?.username
                   }}</span>
+                  
                   <small class="text-white-50" style="font-size: 0.75rem">
-                    {{ authStore.isAdmin ? "Administrador" : "Colaborador" }}
+                    {{ authStore.user?.role || 'Utilizador' }}
                   </small>
                 </div>
                 <i class="bi bi-person-circle fs-4"></i>
@@ -96,7 +97,7 @@
                 </li>
 
                 <li>
-                  <nuxt-link class="dropdown-item" to="/publicacoes/minhas">
+                  <nuxt-link class="dropdown-item" to="/publicacoes/me">
                     <i class="bi bi-files me-2"></i>As Minhas Publicações
                   </nuxt-link>
                 </li>
@@ -134,30 +135,30 @@
 <script setup>
 import { useAuthStore } from "~/stores/auth-store";
 
-// Aceder à store criada anteriormente
 const authStore = useAuthStore();
 const router = useRouter();
 
-// Função de Logout
+onMounted(() => {
+  authStore.checkAuth();
+});
+
 function logout() {
   authStore.logout();
-  // Nota: O método logout da store já deve ter o navigateTo('/auth/login')
-  // mas se não tiver, o router.push garante a saída.
-  if (router.currentRoute.value.path !== "/auth/login") {
-    router.push("/");
-  }
+  router.push("/auth/login");
 }
 </script>
 
 <style scoped>
-/* Destaque visual para o link ativo na navbar */
 .router-link-active.nav-link {
   font-weight: 600;
   color: #fff !important;
 }
 
-/* Ajuste fino para o nome e role do user */
 .line-height-sm {
   line-height: 1.2;
+}
+
+.grow {
+    flex-grow: 1;
 }
 </style>

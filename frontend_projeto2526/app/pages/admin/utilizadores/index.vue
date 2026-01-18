@@ -2,7 +2,8 @@
   <div class="container mt-5">
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h2><i class="bi bi-people-fill me-2"></i>Gestão de Utilizadores</h2>
-      <nuxt-link to="/admin/users/create" class="btn btn-success shadow-sm">
+      
+      <nuxt-link to="/admin/utilizadores/criar" class="btn btn-success shadow-sm">
         <i class="bi bi-person-plus-fill me-2"></i>Novo Utilizador
       </nuxt-link>
     </div>
@@ -54,8 +55,17 @@
               </td>
               <td class="text-end pe-4">
                 <div class="btn-group btn-group-sm">
+                  
                   <nuxt-link
-                    :to="`/admin/users/${user.username}`"
+                    :to="`/admin/utilizadores/${user.username}`"
+                    class="btn btn-outline-secondary"
+                    title="Ver Detalhes / Histórico"
+                  >
+                    <i class="bi bi-eye"></i>
+                  </nuxt-link>
+
+                  <nuxt-link
+                    :to="`/admin/utilizadores/${user.username}/editar`"
                     class="btn btn-outline-primary"
                     title="Editar Utilizador"
                   >
@@ -117,10 +127,10 @@
 </template>
 
 <script setup>
+// Nota: Confirma se o ficheiro se chama 'users-store.js' ou 'users.js' na pasta stores
 import { useUsersStore } from "~/stores/users-store";
 import { useAuthStore } from "~/stores/auth-store";
 
-// Middleware para garantir que só entra quem tem login feito
 definePageMeta({
   middleware: "auth",
 });
@@ -133,17 +143,16 @@ const message = ref("");
 const messageType = ref("info");
 const loading = ref(true);
 
-// 1. Carregar dados
 onMounted(async () => {
-  // Verificação de Role (Segurança Frontend)
   if (!authStore.isAdmin) {
     message.value = "Acesso não autorizado.";
     messageType.value = "danger";
-    setTimeout(() => router.push("/"), 2000); // Redireciona após 2s
+    setTimeout(() => router.push("/"), 2000);
     return;
   }
 
   try {
+    // Busca a lista ao Backend (GET /api/utilizadores)
     await usersStore.fetchUsers();
   } catch (e) {
     message.value = "Erro ao comunicar com o servidor.";
@@ -153,9 +162,7 @@ onMounted(async () => {
   }
 });
 
-// 2. Helpers de UI
 function getRoleBadgeClass(role) {
-  // Ajusta conforme as strings exatas que vêm do teu Backend
   switch (role) {
     case "Administrator":
     case "Administrador":
@@ -163,27 +170,28 @@ function getRoleBadgeClass(role) {
     case "Responsavel":
       return "badge bg-warning text-dark";
     default:
-      return "badge bg-info text-dark"; // Colaborador/Investigador
+      return "badge bg-info text-dark";
   }
 }
 
-// 3. Ação: Suspender/Ativar
 async function toggleStatus(user) {
   try {
     await usersStore.toggleUserStatus(user.username);
-    // Feedback silencioso ou toast é melhor aqui, mas usamos alert por simplicidade
-    // usersStore já atualiza o estado local reativamente
+    // Nota: Como estamos a usar a store, a UI atualiza-se sozinha reativamente
+    // mas podemos dar feedback visual extra:
+    message.value = `Estado do utilizador ${user.username} alterado.`;
+    messageType.value = "success";
+    setTimeout(() => (message.value = ""), 3000);
   } catch (e) {
     message.value = "Erro ao alterar estado.";
     messageType.value = "danger";
   }
 }
 
-// 4. Ação: Remover (Soft Delete)
 async function deleteUser(user) {
   if (
     !confirm(
-      `Tem a certeza que deseja remover o utilizador "${user.name}"?\nEsta ação não pode ser desfeita.`,
+      `Tem a certeza que deseja remover o utilizador "${user.name}"?\nEsta ação não pode ser desfeita.`
     )
   ) {
     return;
@@ -195,7 +203,7 @@ async function deleteUser(user) {
     messageType.value = "success";
     setTimeout(() => (message.value = ""), 3000);
   } catch (e) {
-    message.value = "Erro ao remover utilizador. Verifique se tem permissões.";
+    message.value = "Erro ao remover utilizador.";
     messageType.value = "danger";
   }
 }
