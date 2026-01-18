@@ -9,7 +9,6 @@ export const useAuthStore = defineStore("auth", {
   getters: {
     isAuthenticated: (state) => !!state.token,
     isAdmin: (state) =>
-      state.user?.role === "Administrator" ||
       state.user?.role === "Administrador",
     // Adicionei este getter para facilitar a verificação de Colaborador
     isColaborador: (state) => state.user?.role === "Colaborador",
