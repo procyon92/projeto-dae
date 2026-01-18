@@ -1,120 +1,202 @@
 <template>
   <div class="container mt-5">
-    <h2>Criar Novo Utilizador</h2>
-    
-    <form @submit.prevent="create" class="row g-3 mt-2">
-      
-      <div class="col-md-6">
-        <label for="username" class="form-label">Username *</label>
-        <input 
-          v-model="userForm.username" 
-          type="text" 
-          class="form-control" 
-          id="username" 
-          required 
-          :disabled="false" 
-        >
-      </div>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h2><i class="bi bi-people-fill me-2"></i>Gestão de Utilizadores</h2>
+      <nuxt-link to="/admin/users/create" class="btn btn-success shadow-sm">
+        <i class="bi bi-person-plus-fill me-2"></i>Novo Utilizador
+      </nuxt-link>
+    </div>
 
-      <div class="col-md-6">
-        <label for="password" class="form-label">Password *</label>
-        <input 
-          v-model="userForm.password" 
-          type="password" 
-          class="form-control" 
-          id="password" 
-          required
-        >
-      </div>
+    <div
+      v-if="message"
+      :class="`alert alert-${messageType} alert-dismissible fade show shadow-sm`"
+      role="alert"
+    >
+      <i
+        v-if="messageType === 'success'"
+        class="bi bi-check-circle-fill me-2"
+      ></i>
+      <i v-else class="bi bi-exclamation-triangle-fill me-2"></i>
+      {{ message }}
+      <button type="button" class="btn-close" @click="message = ''"></button>
+    </div>
 
-      <div class="col-12">
-        <label for="name" class="form-label">Nome Completo *</label>
-        <input 
-          v-model="userForm.name" 
-          type="text" 
-          class="form-control" 
-          id="name" 
-          required
-        >
-      </div>
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-4">Username</th>
+              <th>Nome</th>
+              <th>Email</th>
+              <th>Papel (Role)</th>
+              <th>Estado</th>
+              <th class="text-end pe-4">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="user in usersStore.users" :key="user.username">
+              <td class="ps-4 fw-bold">{{ user.username }}</td>
+              <td>{{ user.name }}</td>
+              <td>{{ user.email }}</td>
+              <td>
+                <span :class="getRoleBadgeClass(user.role)">
+                  {{ user.role }}
+                </span>
+              </td>
+              <td>
+                <span v-if="user.active" class="badge rounded-pill bg-success">
+                  <i class="bi bi-check-circle me-1"></i>Ativo
+                </span>
+                <span v-else class="badge rounded-pill bg-danger">
+                  <i class="bi bi-ban me-1"></i>Suspenso
+                </span>
+              </td>
+              <td class="text-end pe-4">
+                <div class="btn-group btn-group-sm">
+                  <nuxt-link
+                    :to="`/admin/users/${user.username}`"
+                    class="btn btn-outline-primary"
+                    title="Editar Utilizador"
+                  >
+                    <i class="bi bi-pencil"></i>
+                  </nuxt-link>
 
-      <div class="col-12">
-        <label for="email" class="form-label">Email *</label>
-        <input 
-          v-model="userForm.email" 
-          type="email" 
-          class="form-control" 
-          id="email" 
-          required
-        >
-      </div>
+                  <button
+                    @click="toggleStatus(user)"
+                    class="btn"
+                    :class="
+                      user.active
+                        ? 'btn-outline-warning'
+                        : 'btn-outline-success'
+                    "
+                    :title="
+                      user.active ? 'Bloquear Acesso' : 'Desbloquear Acesso'
+                    "
+                  >
+                    <i
+                      :class="
+                        user.active ? 'bi bi-slash-circle' : 'bi bi-check-lg'
+                      "
+                    ></i>
+                  </button>
 
-      <div class="col-md-4">
-        <label for="role" class="form-label">Tipo de Utilizador *</label>
-        <select v-model="userForm.role" class="form-select" id="role" required>
-          <option value="" disabled>Selecione uma opção...</option>
-          <option value="Colaborador">Colaborador (Membro)</option>
-          <option value="Responsavel">Responsável (Membro)</option>
-          <option value="Administrator">Administrador</option>
-        </select>
-        <div class="form-text">
-          Define as permissões de acesso do utilizador.
+                  <button
+                    @click="deleteUser(user)"
+                    class="btn btn-outline-danger"
+                    title="Remover (Soft Delete)"
+                  >
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div
+          v-if="usersStore.users.length === 0"
+          class="text-center py-5 text-muted"
+        >
+          <div
+            v-if="loading"
+            class="spinner-border text-primary mb-2"
+            role="status"
+          ></div>
+          <p class="mb-0">
+            {{
+              loading
+                ? "A carregar dados..."
+                : "Não existem utilizadores registados."
+            }}
+          </p>
         </div>
       </div>
-
-      <div class="col-12 mt-4">
-        <button type="submit" class="btn btn-primary me-2">
-          <i class="bi bi-save"></i> Criar Utilizador
-        </button>
-        <nuxt-link to="/admin/users" class="btn btn-secondary">
-          Cancelar
-        </nuxt-link>
-      </div>
-
-      <div v-if="message" class="alert alert-danger mt-3" role="alert">
-        {{ message }}
-      </div>
-
-    </form>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { useUsersStore } from '~/stores/users-store'
+import { useUsersStore } from "~/stores/users-store";
+import { useAuthStore } from "~/stores/auth-store";
 
-const usersStore = useUsersStore()
-const router = useRouter()
+// Middleware para garantir que só entra quem tem login feito
+definePageMeta({
+  middleware: "auth",
+});
 
-const message = ref('')
+const usersStore = useUsersStore();
+const authStore = useAuthStore();
+const router = useRouter();
 
-// Estado reativo sem tipagem explícita
-const userForm = reactive({
-  username: '',
-  password: '',
-  name: '',
-  email: '',
-  role: '', // Inicialmente vazio para forçar escolha
-  active: true
-})
+const message = ref("");
+const messageType = ref("info");
+const loading = ref(true);
 
-async function create() {
-  message.value = ''
-  
+// 1. Carregar dados
+onMounted(async () => {
+  // Verificação de Role (Segurança Frontend)
+  if (!authStore.isAdmin) {
+    message.value = "Acesso não autorizado.";
+    messageType.value = "danger";
+    setTimeout(() => router.push("/"), 2000); // Redireciona após 2s
+    return;
+  }
+
   try {
-    // Chama a ação da Store (que já convertemos para JS)
-    await usersStore.createUser(userForm)
-    
-    // Sucesso: Redireciona para a lista
-    router.push('/admin/users')
-    
-  } catch (error) {
-    // Tratamento de erros HTTP
-    // Nota: Em JS puro, o acesso a propriedades opcionais (?) funciona igual
-    if (error.response?.status === 409) {
-      message.value = `O username "${userForm.username}" já existe.`
-    } else {
-      message.value = 'Erro ao criar utilizador. Verifique os dados.'
-    }
+    await usersStore.fetchUsers();
+  } catch (e) {
+    message.value = "Erro ao comunicar com o servidor.";
+    messageType.value = "danger";
+  } finally {
+    loading.value = false;
+  }
+});
+
+// 2. Helpers de UI
+function getRoleBadgeClass(role) {
+  // Ajusta conforme as strings exatas que vêm do teu Backend
+  switch (role) {
+    case "Administrator":
+    case "Administrador":
+      return "badge bg-dark";
+    case "Responsavel":
+      return "badge bg-warning text-dark";
+    default:
+      return "badge bg-info text-dark"; // Colaborador/Investigador
+  }
+}
+
+// 3. Ação: Suspender/Ativar
+async function toggleStatus(user) {
+  try {
+    await usersStore.toggleUserStatus(user.username);
+    // Feedback silencioso ou toast é melhor aqui, mas usamos alert por simplicidade
+    // usersStore já atualiza o estado local reativamente
+  } catch (e) {
+    message.value = "Erro ao alterar estado.";
+    messageType.value = "danger";
+  }
+}
+
+// 4. Ação: Remover (Soft Delete)
+async function deleteUser(user) {
+  if (
+    !confirm(
+      `Tem a certeza que deseja remover o utilizador "${user.name}"?\nEsta ação não pode ser desfeita.`,
+    )
+  ) {
+    return;
+  }
+
+  try {
+    await usersStore.deleteUser(user.username);
+    message.value = `Utilizador ${user.username} removido com sucesso.`;
+    messageType.value = "success";
+    setTimeout(() => (message.value = ""), 3000);
+  } catch (e) {
+    message.value = "Erro ao remover utilizador. Verifique se tem permissões.";
+    messageType.value = "danger";
   }
 }
 </script>

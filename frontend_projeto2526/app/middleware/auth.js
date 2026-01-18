@@ -12,12 +12,12 @@ export default defineNuxtRouteMiddleware((to, from) => {
     // Usamos 'import.meta.client' para evitar erros de TypeScript com 'process'
     if (import.meta.client) {
         const token = localStorage.getItem('token')
-        
+
         if (token) {
             // Restaurar o token na store e deixar passar
             authStore.token = token
             // Opcional: Atualizar info do user em background
-            // authStore.fetchCurrentUser() 
+            authStore.fetchCurrentUser()
             return
         }
     }
