@@ -17,7 +17,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
 
 import java.util.List;
 
-@Path("/users")
+@Path("/utilizadores") // CORREÇÃO: Alinhado com o enunciado (era /users)
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 @Authenticated
@@ -31,12 +31,14 @@ public class UserService {
 
     // 1. GET ALL
     @GET
-    @RolesAllowed({"Administrador"}) // CORRIGIDO: Português para bater certo com a BD
-    public List<UserDTO> getAllUsers(@QueryParam("role") String role) {
-        if (role != null && !role.isEmpty()) {
-            return UserDTO.from(userBean.findAll(role));
-        }
-        return UserDTO.from(userBean.findAll());
+    @RolesAllowed({"Administrador"})
+    public Response getAllUsers(@QueryParam("role") String role) {
+        // Sugestão: Retornar Response.ok(...) permite adicionar headers de paginação no futuro
+        List<User> users = (role != null && !role.isEmpty()) ? 
+            userBean.findAll(role) : 
+            userBean.findAll();
+            
+        return Response.ok(UserDTO.from(users)).build();
     }
 
     // 2. GET DETAILS
@@ -44,51 +46,47 @@ public class UserService {
     @Path("/{username}")
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getUser(@PathParam("username") String username) throws MyEntityNotFoundException {
-        
         var principal = securityContext.getUserPrincipal();
-        
-        // Segurança: Só o Admin ou o próprio podem ver os detalhes
-        if (!securityContext.isUserInRole("Administrador") && 
+
+        // Validação correta baseada na Ficha 7
+        if (!securityContext.isUserInRole("Administrador") &&
             !principal.getName().equals(username)) {
-            return Response.status(Response.Status.FORBIDDEN).build();
+            return Response.status(Response.Status.FORBIDDEN).entity("Acesso negado").build();
         }
 
         User user = userBean.findOrFail(username);
         return Response.ok(UserDTO.from(user)).build();
     }
 
-    // 3. CREATE (Usa UserCreateDTO)
+    // 3. CREATE
     @POST
     @RolesAllowed({"Administrador"})
-    public Response create(UserCreateDTO userDTO) throws MyEntityExistsException {
-        
+    public Response create(UserCreateDTO userDTO) throws MyEntityExistsException, MyEntityNotFoundException {
         userBean.create(
             userDTO.getUsername(),
-            userDTO.getPassword(), // Agora sim, este método existe no CreateDTO
+            userDTO.getPassword(),
             userDTO.getName(),
             userDTO.getEmail(),
             userDTO.getRole()
         );
-
+        // Retorna 201 Created
         return Response.status(Response.Status.CREATED).build();
     }
 
-    // 4. UPDATE PROFILE (Sem password)
+    // 4. UPDATE PROFILE
     @PUT
     @Path("/{username}")
-    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"}) // O próprio também deve poder atualizar o nome/email
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response update(@PathParam("username") String username, UserDTO userDTO) 
             throws MyEntityNotFoundException {
         
         var principal = securityContext.getUserPrincipal();
 
-        // Segurança: Admin pode mudar qualquer um. O user só pode mudar o seu.
         if (!securityContext.isUserInRole("Administrador") && 
             !principal.getName().equals(username)) {
             return Response.status(Response.Status.FORBIDDEN).build();
         }
 
-        // Chama o método correto do Bean (apenas dados de perfil)
         userBean.updateUser(
             username,
             userDTO.getName(),
@@ -117,5 +115,25 @@ public class UserService {
         String username = securityContext.getUserPrincipal().getName();
         User user = userBean.findOrFail(username);
         return Response.ok(UserDTO.from(user)).build();
+    }
+
+    // 7. DELETE USER (EP10 - Remover um utilizador)
+    @DELETE
+    @Path("/{username}")
+    @RolesAllowed({"Administrador"})
+    public Response deleteUser(@PathParam("username") String username) 
+            throws MyEntityNotFoundException {
+        
+        User user = userBean.findOrFail(username);
+        
+        // Regra de Ouro: Nunca apagar o próprio administrador logado
+        if (securityContext.getUserPrincipal().getName().equals(username)) {
+            return Response.status(Response.Status.CONFLICT)
+                   .entity("Não pode apagar a sua própria conta.").build();
+        }
+
+        userBean.remove(username); // Precisas de criar este método no Bean
+        
+        return Response.ok().entity("User deleted").build();
     }
 }
