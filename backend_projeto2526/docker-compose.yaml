@@ -7,10 +7,17 @@ services:
       - POSTGRES_USER=${DB_USER}
       - POSTGRES_PASSWORD=${DB_PASS}
       - POSTGRES_DB=${DB_NAME}
+
   smtp:
-    image: ghusta/fakesmtp
+    image: axllent/mailpit
+    container_name: mailpit
     ports:
-      - "2525:25"
+      - "2525:25"   # Externo:Interno (Aceder via Telnet/FakeSMTP legacy)
+      - "8025:8025" # Interface Web
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_BIND_ADDR: 0.0.0.0:25 # <--- OBRIGA O MAILPIT A USAR A PORTA 25
+
   webserver:
     build: .
     ports:
