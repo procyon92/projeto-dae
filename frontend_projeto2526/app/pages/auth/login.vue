@@ -101,7 +101,7 @@ async function handleLogin() {
 
     // 2. Se for Admin, redireciona para o Backoffice, senão para a Homepage
     // Esta lógica melhora a UX baseada no Papel
-    await navigateTo(authStore.isAdmin ? "/admin/users" : "/");
+    await navigateTo(authStore.isAdmin ? "/admin/utilizadores" : "/");
   } catch (error) {
     // 3. Tratamento de Erros conforme Ficha 5/Geral
     console.error("Erro de Login:", error);
