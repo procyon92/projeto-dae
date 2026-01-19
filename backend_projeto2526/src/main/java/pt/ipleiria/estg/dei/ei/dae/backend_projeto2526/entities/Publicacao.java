@@ -2,6 +2,7 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
+import org.hibernate.Hibernate;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
 
@@ -41,7 +42,7 @@ public class Publicacao implements Serializable {
     @Column(columnDefinition = "TEXT")
     private String resumo;
 
-    private String palavrasChave;
+    private List<String> palavrasChave;
 
     @NotNull
     private boolean confidencial;
@@ -84,7 +85,7 @@ public class Publicacao implements Serializable {
         this.confidencial = false;
     }
 
-    public Publicacao(String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial, String areaCientifica) {
+    public Publicacao(String titulo, LocalDate dataPublicacao, TipoPublicacao tipo, String resumo, List<String> palavrasChave, boolean confidencial, String areaCientifica) {
         this();
         // Validação Manual Programática
         if (dataPublicacao != null && dataPublicacao.isAfter(LocalDate.now())) {
@@ -132,8 +133,8 @@ public class Publicacao implements Serializable {
     public void setTipo(TipoPublicacao tipo) { this.tipo = tipo; }
     public String getResumo() { return resumo; }
     public void setResumo(String resumo) { this.resumo = resumo; }
-    public String getPalavrasChave() { return palavrasChave; }
-    public void setPalavrasChave(String palavrasChave) { this.palavrasChave = palavrasChave; }
+    public List<String> getPalavrasChave() { return palavrasChave; }
+    public void setPalavrasChave(List<String> palavrasChave) { this.palavrasChave = palavrasChave; }
     public boolean isConfidencial() { return confidencial; }
     public void setConfidencial(boolean confidencial) { this.confidencial = confidencial; }
     public List<User> getAutores() { return autores; }
@@ -148,18 +149,36 @@ public class Publicacao implements Serializable {
 
 
     public PublicacaoDTO toDTO() {
-        // Aqui estamos a instanciar o DTO e a passar-lhe os valores da entidade
-        return new PublicacaoDTO(
+        // 1. Evitar erro nos comentários (Lazy)
+        int numComentarios = 0;
+        if (Hibernate.isInitialized(this.comentarios) && this.comentarios != null) {
+            numComentarios = this.comentarios.size();
+        }
+
+        // 2. Extrair autores se estiverem carregados
+        List<String> nomesAutores = new ArrayList<>();
+        if (Hibernate.isInitialized(this.autores) && this.autores != null) {
+            // Usa o getUsername() ou getName() conforme o que usas no Nuxt
+            nomesAutores = this.autores.stream()
+                    .map(User::getUsername)
+                    .toList();
+        }
+
+        // 3. Criar o DTO (Garante que o construtor do PublicacaoDTO aceita a lista no fim)
+        PublicacaoDTO dto = new PublicacaoDTO(
                 this.id,
                 this.titulo,
-                this.dataPublicacao.toString(),
+                this.dataPublicacao != null ? this.dataPublicacao.toString() : "",
                 this.tipo,
                 this.confidencial,
-                this.getNumeroComentarios(), // Vai buscar o tamanho da lista de comentários
-                this.getMediaRatings(),       // Faz o cálculo da média
+                numComentarios,
+                0.0,
                 this.areaCientifica,
                 this.version
         );
+
+        dto.setAutores(nomesAutores); // Define os autores no DTO base
+        return dto;
     }
 
     public PublicacaoDetailDTO toDetailDTO() {

@@ -11,12 +11,17 @@ import java.io.IOException;
 @Provider
 public class CorsFilter implements ContainerResponseFilter {
     @Override
-    public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) throws IOException{
+    public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) throws IOException {
         responseContext.getHeaders().add("Access-Control-Allow-Origin", "*");
         responseContext.getHeaders().add("Access-Control-Allow-Credentials", "true");
-        responseContext.getHeaders().add("Access-Control-Allow-Methods", "*");
-        responseContext.getHeaders().add("Access-Control-Allow-Headers","*");
-        if(requestContext.getMethod().equals("OPTIONS")){
+
+        // Em vez de "*", listamos os métodos permitidos (exigência de segurança CORS)
+        responseContext.getHeaders().add("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, HEAD, PATCH");
+
+        // AQUI ESTÁ O ERRO: Tens de incluir o "Authorization" explicitamente
+        responseContext.getHeaders().add("Access-Control-Allow-Headers", "Origin, Content-Type, Accept, Authorization, X-Requested-With");
+
+        if (requestContext.getMethod().equals("OPTIONS")) {
             responseContext.setStatus(Response.Status.ACCEPTED.getStatusCode());
         }
     }

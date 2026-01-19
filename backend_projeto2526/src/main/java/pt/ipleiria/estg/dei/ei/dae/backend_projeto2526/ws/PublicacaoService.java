@@ -1,5 +1,6 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 
+import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
 import jakarta.persistence.OptimisticLockException;
@@ -12,6 +13,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.PublicacaoBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
 
 import java.util.List;
@@ -32,12 +34,20 @@ public class PublicacaoService {
     // EP14: Listagem Geral - Todos os roles podem ver
     @GET
     @Path("/")
-    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
-    public Response getAllPublicacoes(
+    @PermitAll
+    public Response getAll(
             @QueryParam("page") @DefaultValue("1") int page,
-            @QueryParam("size") @DefaultValue("10") int size) {
+            @QueryParam("size") @DefaultValue("10") int size,
+            @Context SecurityContext securityContext) {
 
-        var publicacoes = publicacaoBean.getAll(page, size);
+        String username = null;
+        if (securityContext.getUserPrincipal() != null) {
+            username = securityContext.getUserPrincipal().getName();
+        }
+
+        List<Publicacao> publicacoes = publicacaoBean.getAll(page, size, username);
+
+        // Conversão direta aqui:
         List<PublicacaoDTO> dtos = publicacoes.stream()
                 .map(Publicacao::toDTO)
                 .collect(Collectors.toList());
@@ -49,27 +59,47 @@ public class PublicacaoService {
     @GET
     @Path("{id}")
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
-    public Response getPublicacaoDetails(@PathParam("id") Long id) {
-        Publicacao p = publicacaoBean.find(id);
+    public Response getPublicacaoDetails(@PathParam("id") long id) throws MyEntityNotFoundException {
+        Publicacao p = publicacaoBean.findWithDetails(id);
+
         if (p == null) {
-            return Response.status(Response.Status.NOT_FOUND).entity("Publicação não encontrada").build();
+            throw new MyEntityNotFoundException("Publicação não encontrada");
         }
-        return Response.ok(p.toDetailDTO()).build();
+
+        // Criar o DTO Detail
+        PublicacaoDetailDTO detailDTO = new PublicacaoDetailDTO(
+                p.getId(), p.getTitulo(), p.getDataPublicacao().toString(),
+                p.getTipo(), p.isConfidencial(), p.getComentarios().size(),
+                0.0, p.getVersion(), p.getResumo(), p.getPalavrasChave(), p.getAreaCientifica()
+        );
+
+        // Preencher as listas (Convertendo Entidades para Strings conforme o teu DTO)
+        detailDTO.setAutores(p.getAutores().stream().map(a -> a.getName()).collect(Collectors.toList()));
+        detailDTO.setTags(p.getTags().stream().map(t -> t.getNome()).collect(Collectors.toList()));
+        detailDTO.setComentarios(p.getComentarios().stream().map(c -> c.getTexto()).collect(Collectors.toList()));
+
+        return Response.ok(detailDTO).build();
     }
 
-    // EP16: Consultar "Minhas Publicações" - Apenas Colaboradores
+    // EP16: Consultar "Minhas Publicações"
     @GET
-    @Path("me")
-    @RolesAllowed({"Colaborador, Responsavel, Administrador"})
-    public Response getMyPublicacoes() {
+    @Path("/me")
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"}) // ESSENCIAL
+    public Response getMyPublicacoes(@Context SecurityContext securityContext) {
+        // O SecurityContext obtém automaticamente o utilizador do Token JWT
         String username = securityContext.getUserPrincipal().getName();
+
         var publicacoes = publicacaoBean.getPublicacoesByAutor(username);
-        return Response.ok(publicacoes.stream().map(Publicacao::toDTO).collect(Collectors.toList())).build();
+
+        // Converte para DTO
+        var dtos = publicacoes.stream().map(Publicacao::toDTO).toList();
+
+        return Response.ok(dtos).build();
     }
 
     // EP17: Editar - Colaborador (as suas) ou Responsavel/Admin (todas)
     @PUT
-    @Path("{id}")
+    @Path("{id}/editar")
     @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
     public Response update(@PathParam("id") Long id, PublicacaoDetailDTO pDTO) {
         try {
@@ -101,10 +131,10 @@ public class PublicacaoService {
         return Response.ok(confidenciais.stream().map(Publicacao::toDTO).collect(Collectors.toList())).build();
     }
 
-    // EP20: Criar - Apenas Colaboradores
+    // EP20: Criar
     @POST
     @Path("/")
-    @RolesAllowed({"Colaborador"})
+    @RolesAllowed({"Colaborador, Responsavel, Administrador"})
     public Response create(PublicacaoDetailDTO pDTO) {
         String username = securityContext.getUserPrincipal().getName();
         publicacaoBean.create(

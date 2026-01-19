@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.persistence.PersistenceContext;
+import org.hibernate.Hibernate;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
@@ -27,7 +28,7 @@ public class PublicacaoBean {
 
     // Criar uma nova publicação
     // EP13: Criar uma nova publicação com associação automática do autor
-    public void create(String titulo, String dataStr, TipoPublicacao tipo, String resumo, String palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
+    public void create(String titulo, String dataStr, TipoPublicacao tipo, String resumo, List<String> palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
 
         // 1. Converter a String para LocalDate
         // Assume o formato ISO (yyyy-MM-dd), ex: "2024-01-16"
@@ -80,16 +81,36 @@ public class PublicacaoBean {
     }
 
     // EP14: Listar Publicações Ativas/Públicas com Paginação
-    public List<Publicacao> getAll(int page, int size) {
-        return em.createQuery("SELECT p FROM Publicacao p WHERE p.confidencial = false ORDER BY p.dataPublicacao DESC", Publicacao.class)
-                .setFirstResult((page - 1) * size) // Lógica de paginação
+    public List<Publicacao> getAll(int page, int size, String username) {
+        return em.createQuery(
+                        "SELECT DISTINCT p FROM Publicacao p " +
+                                "LEFT JOIN FETCH p.autores " + // Isto "acorda" os autores
+                                "WHERE p.confidencial = false OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username) " +
+                                "ORDER BY p.dataPublicacao DESC", Publicacao.class)
+                .setParameter("username", username)
+                .setFirstResult((page - 1) * size)
                 .setMaxResults(size)
                 .getResultList();
     }
 
+    public Publicacao findWithDetails(long id) {
+        var publicacao = em.find(Publicacao.class, id);
+        if (publicacao != null) {
+            // Força o carregamento das coleções LAZY antes de fechar a transação
+            Hibernate.initialize(publicacao.getAutores());
+            Hibernate.initialize(publicacao.getTags());
+            Hibernate.initialize(publicacao.getComentarios());
+        }
+        return publicacao;
+    }
+
     // EP16: Consultar "Minhas Publicações"
     public List<Publicacao> getPublicacoesByAutor(String username) {
-        return em.createQuery("SELECT p FROM Publicacao p JOIN p.autores a WHERE a.username = :username", Publicacao.class)
+        return em.createQuery(
+                        "SELECT DISTINCT p FROM Publicacao p " +
+                                "LEFT JOIN FETCH p.comentarios " + // <--- O SEGREDO ESTÁ AQUI
+                                "JOIN p.autores a WHERE a.username = :username",
+                        Publicacao.class)
                 .setParameter("username", username)
                 .getResultList();
     }
