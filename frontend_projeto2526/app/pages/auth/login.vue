@@ -62,7 +62,15 @@
           </div>
 
           <div class="card-footer text-center py-3 text-muted">
-            <small>Não tem conta? Contacte o Administrador.</small>
+            <div class="d-flex justify-content-between align-items-center px-3">
+              <small>Não tem conta? Contacte o Admin.</small>
+              <nuxt-link
+                to="/auth/forgot-password"
+                class="small text-primary text-decoration-none"
+              >
+                Esqueci-me da password
+              </nuxt-link>
+            </div>
           </div>
         </div>
       </div>
@@ -93,7 +101,7 @@ async function handleLogin() {
 
     // 2. Se for Admin, redireciona para o Backoffice, senão para a Homepage
     // Esta lógica melhora a UX baseada no Papel
-    await navigateTo(authStore.isAdmin ? "/admin/users" : "/");
+    await navigateTo(authStore.isAdmin ? "/admin/utilizadores" : "/");
   } catch (error) {
     // 3. Tratamento de Erros conforme Ficha 5/Geral
     console.error("Erro de Login:", error);

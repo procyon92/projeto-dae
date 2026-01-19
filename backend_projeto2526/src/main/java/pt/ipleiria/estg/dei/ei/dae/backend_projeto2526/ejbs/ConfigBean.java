@@ -10,6 +10,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExists
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
+import java.util.Date;
 
 @Startup
 @Singleton
@@ -22,6 +23,9 @@ public class ConfigBean {
 
     @Inject
     private PublicacaoBean publicacaoBean;
+
+    @Inject
+    private EmailBean emailBean;
 
     @PostConstruct
     public void populateDB() {
@@ -124,6 +128,19 @@ public class ConfigBean {
             logger.info("Publicações de teste criadas com sucesso!");
         } catch (Exception e) {
             logger.severe("Erro ao criar publicações no ConfigBean: " + e.getMessage());
+        }
+
+        try {
+            emailBean.send(
+                "admin@academics.pt", // Envia para o admin ou para um email de logs
+                "DAE Backend - Deploy Concluído",
+                "O backend foi iniciado com sucesso e a base de dados foi populada.\n" +
+                "Timestamp: " + new Date().toString()
+            );
+            logger.info("Email de notificação de arranque enviado para o Mailtrap.");
+        } catch (Exception e) {
+            // Nunca deixar que uma falha no email impeça o servidor de arrancar
+            logger.severe("Falha ao enviar email de arranque: " + e.getMessage());
         }
         
         logger.info("DB initialization finished.");

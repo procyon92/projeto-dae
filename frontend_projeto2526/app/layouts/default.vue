@@ -136,16 +136,11 @@
 import { useAuthStore } from "~/stores/auth-store";
 
 const authStore = useAuthStore();
-const router = useRouter();
-
-onMounted(() => {
-  authStore.checkAuth();
-});
 
 function logout() {
   authStore.logout();
-  router.push("/auth/login");
 }
+
 </script>
 
 <style scoped>

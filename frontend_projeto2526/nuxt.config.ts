@@ -1,5 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
+  ssr: false, 
+
   compatibilityDate: '2024-11-01', // Data recente para garantir compatibilidade
   devtools: { enabled: true },
 
