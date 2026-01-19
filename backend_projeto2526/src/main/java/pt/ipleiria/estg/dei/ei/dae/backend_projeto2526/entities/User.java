@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import java.io.Serializable;
+import java.util.Date; // Necessário para o Expiry
 import java.util.Objects;
 
 @Entity
@@ -12,6 +13,20 @@ import java.util.Objects;
 })
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "user_type")
+@NamedQueries({
+    @NamedQuery(
+        name = "getAllUsers", 
+        query = "SELECT u FROM User u ORDER BY u.name"
+    ),
+    @NamedQuery(
+        name = "findUserByEmail", 
+        query = "SELECT u FROM User u WHERE u.email = :email"
+    ),
+    @NamedQuery(
+        name = "findUserByResetToken", 
+        query = "SELECT u FROM User u WHERE u.resetToken = :token"
+    )
+})
 public abstract class User implements Serializable {
 
     @Id
@@ -27,9 +42,17 @@ public abstract class User implements Serializable {
     @Email
     private String email;
 
-    // Novo campo para Soft Delete (Requisito: Suspender utilizadores)
     @Column(name = "is_active", nullable = false)
     private boolean active = true; 
+
+    // --- NOVOS CAMPOS PARA RECUPERAÇÃO DE PASSWORD ---
+    @Column(name = "reset_token")
+    private String resetToken;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "reset_token_expiry")
+    private Date resetTokenExpiry;
+    // -------------------------------------------------
 
     @Version
     private long version;
@@ -42,10 +65,10 @@ public abstract class User implements Serializable {
         this.password = password;
         this.name = name;
         this.email = email;
-        this.active = true; // Por defeito, um utilizador criado está ativo
+        this.active = true; 
     }
 
-    // --- Getters e Setters ---
+    // --- Getters e Setters Existentes ---
 
     public String getUsername() {
         return username;
@@ -94,6 +117,26 @@ public abstract class User implements Serializable {
     public void setVersion(long version) {
         this.version = version;
     }
+
+    // --- Novos Getters e Setters ---
+
+    public String getResetToken() {
+        return resetToken;
+    }
+
+    public void setResetToken(String resetToken) {
+        this.resetToken = resetToken;
+    }
+
+    public Date getResetTokenExpiry() {
+        return resetTokenExpiry;
+    }
+
+    public void setResetTokenExpiry(Date resetTokenExpiry) {
+        this.resetTokenExpiry = resetTokenExpiry;
+    }
+
+    // --- HashCode e Equals ---
 
     @Override
     public boolean equals(Object o) {
