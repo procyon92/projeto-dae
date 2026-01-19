@@ -10,6 +10,7 @@ import jakarta.ws.rs.core.SecurityContext;
 import org.jboss.resteasy.plugins.providers.multipart.InputPart;
 import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.DocumentoBean;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.LLMBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Documento;
 
 import java.io.File;
@@ -28,6 +29,9 @@ public class DocumentoService {
 
     @Context
     private SecurityContext securityContext;
+
+    @EJB
+    private LLMBean llmBean;
 
     // Endpoint para Download
     @GET
@@ -96,6 +100,30 @@ public class DocumentoService {
         }
 
         return Response.ok("Upload concluído com sucesso").build();
+    }
+
+    @POST
+    @Path("{id}/summary")
+    @Produces(MediaType.TEXT_PLAIN)
+    public Response generateSummary(@PathParam("id") Long id) {
+        try {
+            // 1. Buscar metadados do documento
+            Documento documento = documentoBean.find(id);
+            if (documento == null) {
+                return Response.status(Response.Status.NOT_FOUND).entity("Documento não encontrado").build();
+            }
+
+            // 2. Chamar a IA
+            String summary = llmBean.generateSummaryFromPdf(documento.getFilepath());
+
+            // 3. Devolver
+            return Response.ok(summary).build();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
+                    .entity("Erro ao gerar resumo: " + e.getMessage()).build();
+        }
     }
 
     @DELETE
