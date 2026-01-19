@@ -2,7 +2,7 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 import java.io.Serializable;
 import java.util.Objects;
 
@@ -17,13 +17,13 @@ public abstract class User implements Serializable {
     @Id
     private String username;
 
-    @NotNull
+    @NotBlank
     private String password;
 
-    @NotNull
+    @NotBlank
     private String name;
 
-    @NotNull
+    @NotBlank
     @Email
     private String email;
 
