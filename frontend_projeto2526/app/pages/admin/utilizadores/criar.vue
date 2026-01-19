@@ -2,7 +2,8 @@
   <div class="container mt-5">
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h2><i class="bi bi-person-plus-fill me-2"></i>Criar Novo Utilizador</h2>
-      <nuxt-link to="/admin/users" class="btn btn-outline-secondary btn-sm">
+      
+      <nuxt-link to="/admin/utilizadores" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-arrow-left"></i> Voltar à Lista
       </nuxt-link>
     </div>
@@ -10,6 +11,7 @@
     <div class="card shadow-sm border-0">
       <div class="card-body p-4">
         <form @submit.prevent="create" class="row g-3">
+          
           <div class="col-md-6">
             <label for="username" class="form-label">Username *</label>
             <div class="input-group">
@@ -73,10 +75,11 @@
               required
             >
               <option value="" disabled>Selecione uma opção...</option>
+              
               <option value="Colaborador">Colaborador (Investigador)</option>
               <option value="Responsavel">Responsável</option>
-              <option value="Administrator">Administrador</option>
-            </select>
+              <option value="Administrador">Administrador</option> 
+              </select>
             <div class="form-text text-muted">
               <i class="bi bi-info-circle me-1"></i>
               Define o nível de acesso à plataforma.
@@ -96,7 +99,8 @@
               <span v-else><i class="bi bi-save me-2"></i></span>
               Criar Utilizador
             </button>
-            <nuxt-link to="/admin/users" class="btn btn-light border">
+            
+            <nuxt-link to="/admin/utilizadores" class="btn btn-light border">
               Cancelar
             </nuxt-link>
           </div>
@@ -119,7 +123,6 @@
 import { useUsersStore } from "~/stores/users-store";
 import { useAuthStore } from "~/stores/auth-store";
 
-// 1. SEGURANÇA: Middleware
 definePageMeta({ middleware: "auth" });
 
 const usersStore = useUsersStore();
@@ -134,11 +137,10 @@ const userForm = reactive({
   password: "",
   name: "",
   email: "",
-  role: "",
+  role: "", // Inicialmente vazio para obrigar a escolha
   active: true,
 });
 
-// 2. SEGURANÇA EXTRA: Apenas Admins podem ver esta página
 onMounted(() => {
   if (!authStore.isAdmin) {
     router.push("/");
@@ -151,16 +153,18 @@ async function create() {
 
   try {
     await usersStore.createUser(userForm);
-    // Sucesso: Redireciona para a lista
-    router.push("/admin/users");
+    
+    // Sucesso: Redireciona para a lista correta
+    router.push("/admin/utilizadores");
+  
   } catch (error) {
-    if (error.response?.status === 409) {
-      message.value = `O username "${userForm.username}" já está a ser utilizado.`;
-    } else if (error.response?.status === 400) {
-      message.value =
-        "Dados inválidos. Verifique o email ou campos obrigatórios.";
+    if (error.response?.status === 409) { // Conflict
+      message.value = `O username "${userForm.username}" já existe.`;
+    } else if (error.response?.status === 400) { // Bad Request
+      message.value = "Dados inválidos. Verifique se o email está correto.";
     } else {
-      message.value = "Erro ao criar utilizador. Tente novamente mais tarde.";
+      message.value = "Erro ao criar utilizador. Tente novamente.";
+      console.error(error);
     }
   } finally {
     loading.value = false;

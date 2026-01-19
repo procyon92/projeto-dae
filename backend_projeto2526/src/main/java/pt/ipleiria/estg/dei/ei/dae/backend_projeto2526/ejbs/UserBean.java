@@ -157,4 +157,13 @@ public class UserBean {
         }
         return null;
     }
+
+    // Adicionar em UserBean.java
+
+    public void remove(String username) throws MyEntityNotFoundException {
+        User user = findOrFail(username);
+        // Se houver relações (ex: documentos), o Hibernate vai reclamar.
+        // O ideal é usar Soft Delete (toggleActive), mas se o enunciado pede remover:
+        em.remove(user); 
+    }
 }
