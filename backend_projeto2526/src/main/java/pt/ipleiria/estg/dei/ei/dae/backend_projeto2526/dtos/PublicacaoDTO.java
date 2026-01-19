@@ -4,6 +4,8 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
 
 import java.io.Serializable;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 public class PublicacaoDTO implements Serializable {
     private Long id;
@@ -15,6 +17,7 @@ public class PublicacaoDTO implements Serializable {
     private String areaCientifica;
     private double ratingMedio;
     private int version;
+    private List<String> autores;
 
     public PublicacaoDTO() {}
 
@@ -28,6 +31,7 @@ public class PublicacaoDTO implements Serializable {
         this.ratingMedio = ratingMedio;
         this.version = version;
         this.areaCientifica = areaCientifica;
+        this.autores = new ArrayList<>();
     }
 
     // Getters e Setters
@@ -49,4 +53,6 @@ public class PublicacaoDTO implements Serializable {
     public void setVersion(int version) { this.version = version; }
     public String getAreaCientifica() { return areaCientifica; }
     public void setAreaCientifica(String areaCientifica) { this.areaCientifica = areaCientifica; }
+    public List<String> getAutores() { return autores; }
+    public void setAutores(List<String> autores) { this.autores = autores; }
 }

@@ -6,6 +6,9 @@ import jakarta.ejb.Startup;
 import jakarta.inject.Inject;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Logger;
 
 @Startup
@@ -71,24 +74,47 @@ public class ConfigBean {
         }
 
         try {
+            List<String> stringsPubA = new ArrayList<>();
+            stringsPubA.add("Java");
+            stringsPubA.add("Jakarta");
+            stringsPubA.add("Docker");
             // ATENÇÃO À ORDEM: titulo, data(String), tipo, resumo, palavras, confidencial, area, autor
             publicacaoBean.create(
                     "Primeiro Artigo DAE",
                     "2024-01-16",
                     TipoPublicacao.ARTIGO_CIENTIFICO,
                     "Resumo do primeiro artigo científico criado no arranque.",
-                    "Java, Jakarta, Docker",
+                    stringsPubA,
                     false,
                     "joao",
                     "Informatica"
             );
+
+            List<String> stringsPubC = new ArrayList<>();
+            stringsPubA.add("Java");
+            stringsPubA.add("Jakarta");
+            // ATENÇÃO À ORDEM: titulo, data(String), tipo, resumo, palavras, confidencial, area, autor
+            publicacaoBean.create(
+                    "Segundo Artigo DAE",
+                    "2024-01-17",
+                    TipoPublicacao.ARTIGO_CIENTIFICO,
+                    "Resumo do primeiro artigo científico criado no arranque.",
+                    stringsPubC,
+                    false,
+                    "maria",
+                    "Informatica"
+            );
+
+            List<String> stringsPubB = new ArrayList<>();
+            stringsPubB.add("Segredo");
+            stringsPubB.add("DAE");
 
             publicacaoBean.create(
                     "Relatório Confidencial",
                     "2024-01-15",
                     TipoPublicacao.RELATORIO_TECNICO,
                     "Este conteúdo só deve ser visto por Responsáveis.",
-                    "Segredo, DAE",
+                    stringsPubB,
                     true,
                     "maria",
                     "Receita da coca"
