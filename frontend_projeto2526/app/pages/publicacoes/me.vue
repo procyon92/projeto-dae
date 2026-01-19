@@ -3,15 +3,24 @@
     <h2>As Minhas Publicações</h2>
     <hr>
 
-    <div v-if="publicacoes.length === 0" class="alert alert-info">
+    <div v-if="pending" class="text-center py-5">
+      <div class="spinner-border text-primary" role="status"></div>
+    </div>
+
+    <div v-else-if="publicacoes.length === 0" class="alert alert-info">
       Ainda não submeteste nenhuma publicação.
     </div>
 
     <div v-else class="row">
       <div v-for="pub in publicacoes" :key="pub.id" class="col-md-6 mb-3">
-        <div class="card shadow-sm">
+        <div class="card shadow-sm border-0">
           <div class="card-body">
-            <h5 class="card-title">{{ pub.titulo }}</h5>
+            <div class="d-flex justify-content-between align-items-start">
+              <h5 class="card-title text-primary">{{ pub.titulo }}</h5>
+              <span v-if="pub.confidencial" class="badge bg-warning text-dark">
+                <i class="bi bi-lock-fill"></i> Confidencial
+              </span>
+            </div>
             <p class="card-text text-muted">{{ pub.tipo }} | {{ pub.dataPublicacao }}</p>
             <NuxtLink :to="`/publicacoes/${pub.id}`" class="btn btn-sm btn-primary">
               Ver Detalhes
@@ -24,21 +33,27 @@
 </template>
 
 <script setup>
-const publicacoes = ref([])
+import { useAuthStore } from '~/stores/auth-store'
 
-onMounted(async () => {
-  const token = localStorage.getItem('auth_token')
+// Segurança: Garante que só utilizadores logados acedem
+definePageMeta({ middleware: 'auth' })
 
-  try {
-    const response = await fetch('http://localhost:8080/backend_projeto2526/api/publicacoes/me', {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
+const authStore = useAuthStore()
+const config = useRuntimeConfig()
 
-    if (response.ok) {
-      publicacoes.value = await response.json()
-    }
-  } catch (error) {
-    console.error("Erro ao carregar publicações pessoais", error)
-  }
+// Usamos useFetch (padrão Nuxt) em vez do fetch nativo
+// O useFetch lida melhor com o estado de 'pending' e erros
+const { data: publicacoes, pending, error } = await useFetch(`${config.public.apiBase}/publicacoes/me`, {
+  headers: {
+    // Buscamos o token diretamente da Store
+    Authorization: `Bearer ${authStore.token}`
+  },
+  // Inicializa como array vazio caso falhe
+  default: () => []
 })
+
+// Debug: Caso continues a receber 401, verifica o token no log do browser
+if (error.value) {
+  console.error("Erro no pedido /me:", error.value.statusCode, error.value.data)
+}
 </script>
