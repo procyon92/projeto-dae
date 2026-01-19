@@ -1,8 +1,11 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
 
+import jakarta.ejb.EJB;
 import jakarta.ejb.Stateless;
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceContext;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Administrador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Colaborador;
@@ -13,13 +16,21 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFou
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Hasher;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.UUID;
+import java.util.logging.Logger;
 
 @Stateless
 public class UserBean {
 
     @PersistenceContext
     private EntityManager em;
+
+    @Inject
+    private EmailBean emailBean;
+
+    private static final Logger logger = Logger.getLogger("UserBean");
 
     // 1. Create Genérico (Mantido igual)
     public void create(String username, String password, String name, String email, String role)
@@ -94,26 +105,19 @@ public class UserBean {
 
         user.setName(name);
         user.setEmail(email);
-        // Nota: Não mexemos na password aqui. Segurança primeiro.
     }
 
-    // 6. UpdatePassword: Apenas segurança
+    // 6. UpdatePassword: Apenas segurança (Troca manual quando logado)
     public void updatePassword(String username, String oldPassword, String newPassword)
             throws MyEntityNotFoundException {
 
         User user = findOrFail(username);
 
-        // 6.1. Validar se a password antiga corresponde ao hash na BD
         if (!Hasher.verify(oldPassword, user.getPassword())) {
-            // Utilizamos IllegalArgumentException. Deves ter um ExceptionMapper para mapear
-            // isto para HTTP 400 ou 403.
             throw new IllegalArgumentException("A password antiga está incorreta.");
         }
 
-        // 6.2. Lock Otimista antes da alteração crítica
         em.lock(user, LockModeType.OPTIMISTIC);
-
-        // 6.3. Atualizar com o novo hash
         user.setPassword(Hasher.hash(newPassword));
     }
 
@@ -123,6 +127,77 @@ public class UserBean {
         em.lock(user, LockModeType.OPTIMISTIC);
         user.setActive(!user.isActive());
     }
+
+    // --- NOVO: LÓGICA DE RECUPERAÇÃO DE PASSWORD (FORGOT PASSWORD) ---
+
+    public void sendPasswordResetToken(String email) throws MyEntityNotFoundException {
+        try {
+            // Usa a NamedQuery definida na entidade User
+            User user = em.createNamedQuery("findUserByEmail", User.class)
+                    .setParameter("email", email)
+                    .getSingleResult();
+
+            // Lock Otimista para garantir consistência
+            em.lock(user, LockModeType.OPTIMISTIC);
+
+            // 1. Gerar Token (UUID) e Data de Expiração (1 hora)
+            String token = UUID.randomUUID().toString();
+            user.setResetToken(token);
+            // 3600 segundos * 1000 milissegundos
+            user.setResetTokenExpiry(new Date(System.currentTimeMillis() + 3600 * 1000));
+
+            // 2. Enviar Email
+            // Assume-se que o Frontend corre na porta 3000
+            String link = "http://localhost:3000/auth/reset-password?token=" + token;
+
+            emailBean.send(user.getEmail(), "Recuperacao de Password",
+                    "Olá " + user.getName() + ",\n\n" +
+                            "Recebemos um pedido para redefinir a sua password.\n" +
+                            "Clique no link abaixo para criar uma nova password:\n\n" +
+                            link + "\n\n" +
+                            "Este link expira em 1 hora.\n" +
+                            "Se não pediu isto, ignore este email.");
+
+        } catch (NoResultException e) {
+            // Se o email não existir, lançamos a exceção para o AuthService tratar
+            throw new MyEntityNotFoundException("User not found with email: " + email);
+        }
+    }
+
+    public void resetPassword(String token, String newPassword) throws MyEntityNotFoundException {
+        // LOG DE DEBUG PARA VER O QUE CHEGA
+        logger.info("Tentativa de reset com token: " + token);
+
+        try {
+            User user = em.createNamedQuery("findUserByResetToken", User.class)
+                    .setParameter("token", token)
+                    .getSingleResult();
+
+            logger.info("Utilizador encontrado: " + user.getUsername());
+
+            // 1. Validar Expiração
+            if (user.getResetTokenExpiry() == null || user.getResetTokenExpiry().before(new Date())) {
+                logger.warning("Token expirado para user: " + user.getUsername());
+                throw new IllegalArgumentException("O token de recuperação expirou ou é inválido.");
+            }
+
+            // 2. Atualizar Password
+            em.lock(user, LockModeType.OPTIMISTIC);
+            user.setPassword(Hasher.hash(newPassword));
+
+            // 3. Consumir o token
+            user.setResetToken(null);
+            user.setResetTokenExpiry(null);
+
+            logger.info("Password alterada com sucesso para: " + user.getUsername());
+
+        } catch (NoResultException e) {
+            logger.severe("ERRO CRÍTICO: Token não encontrado na BD: " + token);
+            throw new MyEntityNotFoundException("Token inválido ou utilizador não encontrado.");
+        }
+    }
+
+    // -----------------------------------------------------------------
 
     // --- AUXILIARES ---
 
@@ -152,18 +227,14 @@ public class UserBean {
         User user = find(username);
         if (user != null &&
                 Hasher.verify(password, user.getPassword()) &&
-                user.isActive()) { // Garantir que user suspenso não faz login
+                user.isActive()) {
             return user;
         }
         return null;
     }
 
-    // Adicionar em UserBean.java
-
     public void remove(String username) throws MyEntityNotFoundException {
         User user = findOrFail(username);
-        // Se houver relações (ex: documentos), o Hibernate vai reclamar.
-        // O ideal é usar Soft Delete (toggleActive), mas se o enunciado pede remover:
-        em.remove(user); 
+        em.remove(user);
     }
 }
