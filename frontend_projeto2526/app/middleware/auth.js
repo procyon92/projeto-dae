@@ -1,27 +1,38 @@
 import { useAuthStore } from "~/stores/auth-store"
 
-export default defineNuxtRouteMiddleware((to, from) => {
+export default defineNuxtRouteMiddleware(async (to, from) => {
     const authStore = useAuthStore()
 
-    // 1. Verificar se o user já está autenticado na Store (navegação normal)
+    // 1. REGRA DE OURO DO SSR:
+    // O servidor não tem LocalStorage. Se validarmos aqui, falha sempre no F5.
+    // Deixamos passar no servidor e o cliente (browser) que trate da segurança logo a seguir.
+    if (process.server) return
+
+    // 2. Verificar se já está autenticado na Store (Navegação normal)
     if (authStore.isAuthenticated) {
         return
     }
 
-    // 2. Se não está na store, verificar se tem token no browser (Refresh/F5)
-    // Usamos 'import.meta.client' para evitar erros de TypeScript com 'process'
-    if (import.meta.client) {
-        const token = localStorage.getItem('token')
+    // 3. Verificar LocalStorage (Estamos garantidamente no cliente)
+    const token = localStorage.getItem('token')
 
-        if (token) {
-            // Restaurar o token na store e deixar passar
-            authStore.token = token
-            // Opcional: Atualizar info do user em background
-            authStore.fetchCurrentUser()
+    if (token) {
+        // Restaurar o token
+        authStore.token = token
+        
+        // CRUCIAL: Adicionar 'await'. 
+        // Temos de esperar que o backend confirme que este token é válido 
+        // e devolva o user ANTES de mostrarmos a página protegida.
+        try {
+            await authStore.fetchCurrentUser()
             return
+        } catch (error) {
+            // Se o token no disco for inválido ou expirado, limpar tudo
+            authStore.logout()
+            return navigateTo('/auth/login')
         }
     }
 
-    // 3. Se não há token em lado nenhum, bloquear e redirecionar
+    // 4. Se não há token, bloqueia.
     return navigateTo('/auth/login')
 })
