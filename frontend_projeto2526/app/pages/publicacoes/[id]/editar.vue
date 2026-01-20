@@ -76,7 +76,7 @@
               <input v-model="form.confidencial" class="form-check-input" type="checkbox" id="checkConf" />
               <label class="form-check-label fw-bold" for="checkConf">Confidencial</label>
             </div>
-            <div class="form-text">As publicações confidenciais não são visíveis para utilizadores externos.</div>
+            <div class="form-text">As publicações confidenciais não são visíveis para utilizadores externos se tiverem role Colaborador.</div>
           </div>
 
           <div class="d-flex justify-content-end gap-2 border-top pt-3">
@@ -167,7 +167,7 @@ async function onUpdatePublicacao() {
     });
 
     messages.value.push({ type: "success", text: "Publicação atualizada com sucesso!" });
-    setTimeout(() => navigateTo(`/publicacoes/${idParam}`), 1000);
+    setTimeout(() => navigateTo(`/publicacoes`), 1000);
   } catch (e) {
     messages.value.push({ type: "danger", text: e.data || "Erro ao atualizar a publicação." });
   } finally {

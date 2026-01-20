@@ -41,21 +41,6 @@
                 {{ publicacao.confidencial ? 'Confidencial' : 'Não Confidencial' }}
               </span>
             </div>
-
-            <div v-if="podeGerir" class="d-grid gap-2 mb-3">
-              <nuxt-link :to="`/publicacoes/${publicacaoId}/editar`" class="btn btn-primary">
-                <i class="bi bi-pencil-square me-2"></i>Editar
-              </nuxt-link>
-
-              <button @click="toggleConfidencialidade" class="btn btn-outline-dark btn-sm">
-                <i class="bi" :class="publicacao.confidencial ? 'bi-unlock' : 'bi-lock'"></i>
-                {{ publicacao.confidencial ? 'Tornar Pública' : 'Tornar Confidencial' }}
-              </button>
-
-              <button @click="confirmarEliminacao" class="btn btn-outline-danger btn-sm">
-                <i class="bi bi-trash me-1"></i> Eliminar
-              </button>
-            </div>
           </div>
 
           <ul class="list-group list-group-flush border-top">
@@ -162,33 +147,6 @@ const podeGerir = computed(() => {
 // Lógica de Badge para o booleano confidencial
 function getStatusBadgeClass(isConfidencial) {
   return isConfidencial ? "badge bg-warning text-dark" : "badge bg-success";
-}
-
-// Alternar entre Confidencial e Público
-async function toggleConfidencialidade() {
-  try {
-    await $fetch(`${config.public.apiBase}/publicacoes/${publicacaoId}/visibilidade`, {
-      method: 'PATCH',
-      headers: { Authorization: `Bearer ${authStore.token}` }
-    });
-    refresh(); // Atualiza os dados no ecrã
-  } catch (err) {
-    alert("Erro ao alterar visibilidade.");
-  }
-}
-
-async function confirmarEliminacao() {
-  if (confirm("Deseja eliminar permanentemente esta publicação?")) {
-    try {
-      await $fetch(`${config.public.apiBase}/publicacoes/${publicacaoId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${authStore.token}` }
-      });
-      navigateTo('/publicacoes');
-    } catch (err) {
-      alert("Erro ao eliminar.");
-    }
-  }
 }
 
 function formatarData(data) {
