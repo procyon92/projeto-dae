@@ -1,139 +1,159 @@
 <template>
-  <div class="container mt-5">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-      <h2><i class="bi bi-people-fill me-2"></i>Gestão de Utilizadores</h2>
+  <div class="container mt-5 mb-5">
+    
+    <transition name="fade">
+      <div
+        v-if="message"
+        :class="`alert alert-${messageType} alert-dismissible fade show shadow-sm mb-4`"
+        role="alert"
+      >
+        <div class="d-flex align-items-center">
+          <i v-if="messageType === 'success'" class="bi bi-check-circle-fill me-2 fs-5"></i>
+          <i v-else class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+          <div><strong>Atenção:</strong> {{ message }}</div>
+        </div>
+        <button type="button" class="btn-close" @click="message = ''"></button>
+      </div>
+    </transition>
+
+    <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
       
-      <nuxt-link to="/admin/utilizadores/criar" class="btn btn-success shadow-sm">
-        <i class="bi bi-person-plus-fill me-2"></i>Novo Utilizador
-      </nuxt-link>
-    </div>
+      <div class="card-header bg-primary bg-gradient text-white py-3">
+        <div class="d-flex justify-content-between align-items-center">
+          
+          <div class="d-flex align-items-center gap-2">
+            <div class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+              <i class="bi bi-people-fill fs-5"></i>
+            </div>
+            <div>
+              <h5 class="mb-0 fw-bold">Utilizadores</h5>
+              <small class="text-white-50">Gestão de acessos e permissões</small>
+            </div>
+          </div>
 
-    <div
-      v-if="message"
-      :class="`alert alert-${messageType} alert-dismissible fade show shadow-sm`"
-      role="alert"
-    >
-      <i
-        v-if="messageType === 'success'"
-        class="bi bi-check-circle-fill me-2"
-      ></i>
-      <i v-else class="bi bi-exclamation-triangle-fill me-2"></i>
-      {{ message }}
-      <button type="button" class="btn-close" @click="message = ''"></button>
-    </div>
-
-    <div class="card shadow-sm border-0">
-      <div class="card-body p-0">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="ps-4">Username</th>
-              <th>Nome</th>
-              <th>Email</th>
-              <th>Papel (Role)</th>
-              <th>Estado</th>
-              <th class="text-end pe-4">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="user in usersStore.users" :key="user.username">
-              <td class="ps-4 fw-bold">{{ user.username }}</td>
-              <td>{{ user.name }}</td>
-              <td>{{ user.email }}</td>
-              <td>
-                <span :class="getRoleBadgeClass(user.role)">
-                  {{ user.role }}
-                </span>
-              </td>
-              <td>
-                <span v-if="user.active" class="badge rounded-pill bg-success">
-                  <i class="bi bi-check-circle me-1"></i>Ativo
-                </span>
-                <span v-else class="badge rounded-pill bg-danger">
-                  <i class="bi bi-ban me-1"></i>Suspenso
-                </span>
-              </td>
-              <td class="text-end pe-4">
-                <div class="btn-group btn-group-sm">
-                  
-                  <nuxt-link
-                    :to="`/admin/utilizadores/${user.username}`"
-                    class="btn btn-outline-secondary"
-                    title="Ver Detalhes / Histórico"
-                  >
-                    <i class="bi bi-eye"></i>
-                  </nuxt-link>
-
-                  <nuxt-link
-                    :to="`/admin/utilizadores/${user.username}/editar`"
-                    class="btn btn-outline-primary"
-                    title="Editar Utilizador"
-                  >
-                    <i class="bi bi-pencil"></i>
-                  </nuxt-link>
-
-                  <button
-                    @click="toggleStatus(user)"
-                    class="btn"
-                    :class="
-                      user.active
-                        ? 'btn-outline-warning'
-                        : 'btn-outline-success'
-                    "
-                    :title="
-                      user.active ? 'Bloquear Acesso' : 'Desbloquear Acesso'
-                    "
-                  >
-                    <i
-                      :class="
-                        user.active ? 'bi bi-slash-circle' : 'bi bi-check-lg'
-                      "
-                    ></i>
-                  </button>
-
-                  <button
-                    @click="deleteUser(user)"
-                    class="btn btn-outline-danger"
-                    title="Remover (Soft Delete)"
-                  >
-                    <i class="bi bi-trash"></i>
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div
-          v-if="usersStore.users.length === 0"
-          class="text-center py-5 text-muted"
-        >
-          <div
-            v-if="loading"
-            class="spinner-border text-primary mb-2"
-            role="status"
-          ></div>
-          <p class="mb-0">
-            {{
-              loading
-                ? "A carregar dados..."
-                : "Não existem utilizadores registados."
-            }}
-          </p>
+          <nuxt-link to="/admin/utilizadores/criar" class="btn btn-light text-primary fw-bold shadow-sm rounded-pill px-4">
+            <i class="bi bi-person-plus-fill me-2"></i>Novo
+          </nuxt-link>
         </div>
       </div>
+
+      <div class="card-body p-0">
+        
+        <div v-if="loading" class="text-center py-5">
+          <div class="spinner-border text-primary mb-3" role="status"></div>
+          <p class="text-muted">A carregar lista de utilizadores...</p>
+        </div>
+
+        <div v-else-if="usersStore.users.length === 0" class="text-center py-5">
+          <i class="bi bi-folder-x fs-1 text-muted opacity-50"></i>
+          <p class="text-muted mt-2">Não existem utilizadores registados.</p>
+        </div>
+
+        <div v-else class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="bg-light text-muted small text-uppercase">
+              <tr>
+                <th class="ps-4" style="width: 50px;">#</th> <th>Identificação</th>
+                <th>Contacto</th>
+                <th>Papel</th>
+                <th>Estado</th>
+                <th class="text-end pe-4">Ações</th>
+              </tr>
+            </thead>
+            <tbody class="border-top-0">
+              <tr v-for="user in usersStore.users" :key="user.username">
+                
+                <td class="ps-4">
+                  <div class="avatar-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center rounded-circle">
+                    {{ user.name.charAt(0).toUpperCase() }}
+                  </div>
+                </td>
+
+                <td>
+                  <div class="fw-bold text-dark">{{ user.name }}</div>
+                  <small class="text-muted">@{{ user.username }}</small>
+                </td>
+
+                <td class="text-muted">
+                  <i class="bi bi-envelope me-1 small"></i>{{ user.email }}
+                </td>
+
+                <td>
+                  <span :class="getRoleBadgeClass(user.role)">
+                    {{ user.role }}
+                  </span>
+                </td>
+
+                <td>
+                  <div v-if="user.active" class="d-flex align-items-center text-success small fw-bold">
+                    <i class="bi bi-check-circle-fill me-1"></i> Ativo
+                  </div>
+                  <div v-else class="d-flex align-items-center text-danger small fw-bold">
+                    <i class="bi bi-ban me-1"></i> Suspenso
+                  </div>
+                </td>
+
+                <td class="text-end pe-4">
+                  <div class="btn-group">
+                    <nuxt-link
+                      :to="`/admin/utilizadores/${user.username}`"
+                      class="btn btn-sm btn-outline-secondary border-0"
+                      title="Detalhes"
+                    >
+                      <i class="bi bi-eye"></i>
+                    </nuxt-link>
+
+                    <nuxt-link
+                      :to="`/admin/utilizadores/${user.username}/editar`"
+                      class="btn btn-sm btn-outline-primary border-0"
+                      title="Editar"
+                    >
+                      <i class="bi bi-pencil-square"></i>
+                    </nuxt-link>
+
+                    <button
+                      @click="toggleStatus(user)"
+                      class="btn btn-sm border-0"
+                      :class="user.active ? 'btn-outline-warning' : 'btn-outline-success'"
+                      :title="user.active ? 'Suspender' : 'Ativar'"
+                    >
+                      <i :class="user.active ? 'bi bi-pause-circle' : 'bi bi-play-circle'"></i>
+                    </button>
+                    
+                    <button
+                      @click="deleteUser(user)"
+                      class="btn btn-sm btn-outline-danger border-0"
+                      title="Remover"
+                    >
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      
+      <div class="card-footer bg-light border-top text-end py-2">
+        <small class="text-muted">Total: <strong>{{ usersStore.users.length }}</strong> utilizadores</small>
+      </div>
+
     </div>
   </div>
 </template>
 
 <script setup>
-// Nota: Confirma se o ficheiro se chama 'users-store.js' ou 'users.js' na pasta stores
 import { useUsersStore } from "~/stores/users-store";
 import { useAuthStore } from "~/stores/auth-store";
 
+// Middleware para proteger a rota
 definePageMeta({
   middleware: "auth",
+  // Opcional: Se tiveres layout 'admin', usa: layout: 'admin'
 });
+
+useHead({ title: 'Gestão de Utilizadores' });
 
 const usersStore = useUsersStore();
 const authStore = useAuthStore();
@@ -144,67 +164,82 @@ const messageType = ref("info");
 const loading = ref(true);
 
 onMounted(async () => {
+  // Verificação extra de segurança no cliente
   if (!authStore.isAdmin) {
-    message.value = "Acesso não autorizado.";
+    message.value = "Acesso restrito a Administradores.";
     messageType.value = "danger";
     setTimeout(() => router.push("/"), 2000);
     return;
   }
 
   try {
-    // Busca a lista ao Backend (GET /api/utilizadores)
+    // Nota: O fetchUsers deve vir do teu users-store.js (que chama o JAX-RS)
     await usersStore.fetchUsers();
   } catch (e) {
-    message.value = "Erro ao comunicar com o servidor.";
+    console.error(e);
+    message.value = "Não foi possível carregar a lista de utilizadores.";
     messageType.value = "danger";
   } finally {
     loading.value = false;
   }
 });
 
+// Estilização das Roles
 function getRoleBadgeClass(role) {
-  switch (role) {
-    case "Administrator":
-    case "Administrador":
-      return "badge bg-dark";
-    case "Responsavel":
-      return "badge bg-warning text-dark";
-    default:
-      return "badge bg-info text-dark";
-  }
+  // Normalizar para lidar com maiúsculas/minúsculas do Backend
+  const r = role ? role.toLowerCase() : '';
+  
+  if (r.includes('admin')) return "badge rounded-pill bg-primary bg-gradient";
+  if (r.includes('respons')) return "badge rounded-pill bg-warning text-dark"; // Responsável
+  return "badge rounded-pill bg-secondary"; // Colaborador/Padrão
 }
 
 async function toggleStatus(user) {
   try {
     await usersStore.toggleUserStatus(user.username);
-    // Nota: Como estamos a usar a store, a UI atualiza-se sozinha reativamente
-    // mas podemos dar feedback visual extra:
-    message.value = `Estado do utilizador ${user.username} alterado.`;
-    messageType.value = "success";
-    setTimeout(() => (message.value = ""), 3000);
+    // Feedback visual rápido
+    showFeedback(`Estado de ${user.username} atualizado.`, "success");
   } catch (e) {
-    message.value = "Erro ao alterar estado.";
-    messageType.value = "danger";
+    showFeedback("Erro ao atualizar estado.", "danger");
   }
 }
 
 async function deleteUser(user) {
-  if (
-    !confirm(
-      `Tem a certeza que deseja remover o utilizador "${user.name}"?\nEsta ação não pode ser desfeita.`
-    )
-  ) {
+  if (!confirm(`Atenção: Vai remover o utilizador "${user.name}".\n\nDeseja continuar?`)) {
     return;
   }
 
   try {
     await usersStore.deleteUser(user.username);
-    message.value = `Utilizador ${user.username} removido com sucesso.`;
-    messageType.value = "success";
-    setTimeout(() => (message.value = ""), 3000);
+    showFeedback(`Utilizador removido com sucesso.`, "success");
   } catch (e) {
-    message.value = "Erro ao remover utilizador.";
-    messageType.value = "danger";
+    showFeedback("Erro ao remover utilizador. Verifique se tem publicações associadas.", "danger");
   }
 }
+
+// Helper para mostrar mensagens temporárias
+function showFeedback(msg, type) {
+  message.value = msg;
+  messageType.value = type;
+  setTimeout(() => (message.value = ""), 4000);
+}
 </script>
+
+<style scoped>
+/* Estilo para o círculo de Avatar (Iniciais) */
+.avatar-circle {
+  width: 35px;
+  height: 35px;
+  font-size: 0.9rem;
+}
+
+/* Transição de Fade para Alertas */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.5s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+</style>
