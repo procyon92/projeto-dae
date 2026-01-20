@@ -1,8 +1,44 @@
-/* Aqui podes colocar CSS personalizado se precisares de 
-   sobrepor o Bootstrap no futuro.
+/* assets/css/styles.css */
 
-@import "tailwindcss";
-@import "@nuxt/ui";
+/* 1. Inputs mais elegantes em toda a app */
+.form-control, .form-select {
+  border-radius: 0.375rem; /* Cantos arredondados consistentes */
+  padding: 0.6rem 1rem;      /* Mais espaço interno */
+}
 
-   Por agora, deixa vazio. O Bootstrap é carregado no nuxt.config.ts via CDN.
-*/
+/* 2. Remover o 'glow' azul padrão e usar uma cor mais suave */
+.form-control:focus, .form-select:focus {
+  box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15); /* Sombra mais subtil */
+  border-color: #86b7fe;
+}
+
+/* 3. Input Groups (Ícones juntos aos inputs) */
+.input-group-text {
+  background-color: transparent;
+  border-right: 0;
+}
+
+.input-group .form-control {
+  border-left: 0;
+}
+
+/* Ao focar no input, destacar o ícone também */
+.input-group:focus-within {
+  box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+  border-radius: 0.375rem;
+  border: 1px solid #86b7fe; /* Simula border no grupo todo */
+}
+
+.input-group:focus-within .form-control,
+.input-group:focus-within .input-group-text {
+  border-color: transparent; /* Remove bordas internas para parecer uma peça única */
+  box-shadow: none;
+}
+
+/* 4. Links */
+a {
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
