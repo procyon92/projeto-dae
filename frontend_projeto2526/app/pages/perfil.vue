@@ -1,100 +1,154 @@
 <template>
-  <div class="container mt-5">
+  <div class="container mt-5 mb-5">
     <div class="d-flex justify-content-between align-items-center mb-4">
-      <h2><i class="bi bi-person-gear me-2"></i>O Meu Perfil</h2>
-      <nuxt-link to="/" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-arrow-left"></i> Voltar
+      <div>
+        <h3 class="fw-bold text-dark mb-0">
+          <i class="bi bi-person-circle text-primary me-2"></i>O Meu Perfil
+        </h3>
+        <span class="text-muted small">Gerir conta e segurança</span>
+      </div>
+      <nuxt-link
+        to="/"
+        class="btn btn-outline-secondary rounded-pill px-4 shadow-sm"
+      >
+        <i class="bi bi-arrow-left me-1"></i> Voltar
       </nuxt-link>
     </div>
 
-    <hr />
+    <transition-group name="fade">
+      <div
+        v-for="(msg, index) in messages"
+        :key="index"
+        :class="`alert alert-${msg.type} d-flex align-items-center shadow-sm rounded-3`"
+        role="alert"
+      >
+        <i
+          v-if="msg.type === 'success'"
+          class="bi bi-check-circle-fill me-2 fs-5"
+        ></i>
+        <i v-else class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+        <div>{{ msg.text }}</div>
+        <button
+          type="button"
+          class="btn-close ms-auto"
+          @click="removeMessage(index)"
+          aria-label="Close"
+        ></button>
+      </div>
+    </transition-group>
 
-    <div
-      v-for="(msg, index) in messages"
-      :key="index"
-      :class="`alert alert-${msg.type} alert-dismissible fade show`"
-      role="alert"
-    >
-      {{ msg.text }}
-      <button
-        type="button"
-        class="btn-close"
-        @click="removeMessage(index)"
-        aria-label="Close"
-      ></button>
-    </div>
-
-    <div class="row">
-      <div class="col-md-6 mb-4">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-primary text-white fw-bold">
-            <i class="bi bi-person-vcard me-2"></i>Dados Pessoais
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="card border-0 shadow-lg rounded-4 overflow-hidden h-100">
+          <div class="card-header bg-primary bg-gradient text-white py-3">
+            <div class="d-flex align-items-center gap-2">
+              <div
+                class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center"
+                style="width: 40px; height: 40px"
+              >
+                <i class="bi bi-person-vcard fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Dados Pessoais</h5>
+            </div>
           </div>
-          <div class="card-body">
+
+          <div class="card-body p-4">
             <form @submit.prevent="onUpdateProfile">
               <div class="mb-3">
-                <label class="form-label text-muted small">Username</label>
+                <label class="form-label small fw-bold text-secondary"
+                  >USERNAME</label
+                >
                 <div class="input-group">
-                  <span class="input-group-text bg-light"
-                    ><i class="bi bi-person"></i
+                  <span
+                    class="input-group-text bg-light border-end-0 text-muted"
+                    ><i class="bi bi-person-badge"></i
                   ></span>
                   <input
                     type="text"
-                    class="form-control bg-light"
+                    class="form-control bg-light text-muted border-start-0 ps-0"
                     :value="user?.username"
                     disabled
                     readonly
                   />
+                  <span
+                    class="input-group-text bg-light border-start-0 text-muted"
+                    ><i class="bi bi-lock-fill small"></i
+                  ></span>
                 </div>
               </div>
 
               <div class="mb-3">
-                <label class="form-label text-muted small">Função / Role</label>
+                <label class="form-label small fw-bold text-secondary"
+                  >FUNÇÃO</label
+                >
                 <div class="input-group">
-                  <span class="input-group-text bg-light"
+                  <span
+                    class="input-group-text bg-light border-end-0 text-muted"
                     ><i class="bi bi-shield-check"></i
                   ></span>
                   <input
                     type="text"
-                    class="form-control bg-light"
+                    class="form-control bg-light text-muted border-start-0 ps-0"
                     :value="user?.role"
                     disabled
                     readonly
                   />
+                  <span
+                    class="input-group-text bg-light border-start-0 text-muted"
+                    ><i class="bi bi-lock-fill small"></i
+                  ></span>
                 </div>
               </div>
 
               <div class="mb-3">
-                <label class="form-label">Nome Completo</label>
-                <input
-                  v-model="profileForm.name"
-                  type="text"
-                  class="form-control"
-                  required
-                />
+                <label class="form-label small fw-bold text-secondary"
+                  >NOME COMPLETO</label
+                >
+                <div class="input-group">
+                  <span
+                    class="input-group-text bg-white border-end-0 text-primary"
+                    ><i class="bi bi-person-fill"></i
+                  ></span>
+                  <input
+                    v-model="profileForm.name"
+                    type="text"
+                    class="form-control border-start-0 ps-0"
+                    required
+                  />
+                </div>
               </div>
 
-              <div class="mb-3">
-                <label class="form-label">Email</label>
-                <input
-                  v-model="profileForm.email"
-                  type="email"
-                  class="form-control"
-                  required
-                />
+              <div class="mb-4">
+                <label class="form-label small fw-bold text-secondary"
+                  >EMAIL</label
+                >
+                <div class="input-group">
+                  <span
+                    class="input-group-text bg-white border-end-0 text-primary"
+                    ><i class="bi bi-envelope-at-fill"></i
+                  ></span>
+                  <input
+                    v-model="profileForm.email"
+                    type="email"
+                    class="form-control border-start-0 ps-0"
+                    required
+                  />
+                </div>
               </div>
 
-              <div class="d-grid">
+              <div class="d-grid mt-auto">
                 <button
                   type="submit"
-                  class="btn btn-primary"
+                  class="btn btn-primary btn-lg rounded-pill shadow-sm"
                   :disabled="loading"
                 >
                   <span
                     v-if="loading"
                     class="spinner-border spinner-border-sm me-2"
                   ></span>
-                  Atualizar Dados
+                  <span v-else
+                    ><i class="bi bi-check-lg me-1"></i> Atualizar Dados</span
+                  >
                 </button>
               </div>
             </form>
@@ -102,56 +156,99 @@
         </div>
       </div>
 
-      <div class="col-md-6 mb-4">
-        <div class="card shadow-sm h-100 border-danger">
-          <div class="card-header bg-danger text-white fw-bold">
-            <i class="bi bi-key me-2"></i>Alterar Password
+      <div class="col-lg-6">
+        <div class="card border-0 shadow-lg rounded-4 overflow-hidden h-100">
+          <div class="card-header bg-danger bg-gradient text-white py-3">
+            <div class="d-flex align-items-center gap-2">
+              <div
+                class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center"
+                style="width: 40px; height: 40px"
+              >
+                <i class="bi bi-key-fill fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Alterar Password</h5>
+            </div>
           </div>
-          <div class="card-body">
+
+          <div class="card-body p-4">
             <form @submit.prevent="onChangePassword">
               <div class="mb-3">
-                <label class="form-label">Password Atual</label>
-                <input
-                  v-model="passwordForm.currentPassword"
-                  type="password"
-                  class="form-control"
-                  required
-                />
-              </div>
-
-              <div class="mb-3">
-                <label class="form-label">Nova Password</label>
-                <input
-                  v-model="passwordForm.newPassword"
-                  type="password"
-                  class="form-control"
-                  required
-                  minlength="4"
-                />
-                <div class="form-text text-muted">Mínimo de 4 caracteres.</div>
-              </div>
-
-              <div class="mb-3">
-                <label class="form-label">Confirmar Nova Password</label>
-                <input
-                  v-model="passwordForm.confirmationPassword"
-                  type="password"
-                  class="form-control"
-                  :class="{ 'is-invalid': passwordMismatch }"
-                  required
-                />
-                <div v-if="passwordMismatch" class="invalid-feedback">
-                  As passwords não coincidem.
+                <label class="form-label small fw-bold text-secondary"
+                  >PASSWORD ATUAL</label
+                >
+                <div class="input-group">
+                  <span
+                    class="input-group-text bg-white border-end-0 text-danger"
+                    ><i class="bi bi-unlock-fill"></i
+                  ></span>
+                  <input
+                    v-model="passwordForm.currentPassword"
+                    type="password"
+                    class="form-control border-start-0 ps-0"
+                    required
+                  />
                 </div>
               </div>
 
-              <div class="d-grid">
+              <hr class="border-secondary opacity-10 my-4" />
+
+              <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary"
+                  >NOVA PASSWORD</label
+                >
+                <div class="input-group">
+                  <span
+                    class="input-group-text bg-white border-end-0 text-danger"
+                    ><i class="bi bi-lock-fill"></i
+                  ></span>
+                  <input
+                    v-model="passwordForm.newPassword"
+                    type="password"
+                    class="form-control border-start-0 ps-0"
+                    required
+                    minlength="4"
+                  />
+                </div>
+                <div class="form-text text-muted small ms-1">
+                  Mínimo de 4 caracteres.
+                </div>
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label small fw-bold text-secondary"
+                  >CONFIRMAR NOVA PASSWORD</label
+                >
+                <div class="input-group has-validation">
+                  <span
+                    class="input-group-text bg-white border-end-0 text-danger"
+                    ><i class="bi bi-check-circle-fill"></i
+                  ></span>
+                  <input
+                    v-model="passwordForm.confirmationPassword"
+                    type="password"
+                    class="form-control border-start-0 ps-0"
+                    :class="{ 'is-invalid': passwordMismatch }"
+                    required
+                  />
+                  <div v-if="passwordMismatch" class="invalid-feedback ms-5">
+                    As passwords não coincidem.
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-grid mt-auto">
                 <button
                   type="submit"
-                  class="btn btn-danger"
-                  :disabled="loading"
+                  class="btn btn-outline-danger btn-lg rounded-pill"
+                  :disabled="loading || passwordMismatch"
                 >
-                  Mudar Password
+                  <span
+                    v-if="loading"
+                    class="spinner-border spinner-border-sm me-2"
+                  ></span>
+                  <span v-else
+                    ><i class="bi bi-shield-lock me-1"></i> Mudar Password</span
+                  >
                 </button>
               </div>
             </form>
@@ -166,36 +263,23 @@
 import { useAuthStore } from "~/stores/auth-store";
 import { storeToRefs } from "pinia";
 
-// --- 1. SEGURANÇA & MIDDLEWARE ---
-// A forma correta (Nuxt 3) de proteger a página.
-// Substitui o "if (!authStore.isAuthenticated) router.push..."
-definePageMeta({
-  middleware: "auth",
-});
+definePageMeta({ middleware: "auth" });
+useHead({ title: "O Meu Perfil" });
 
 const authStore = useAuthStore();
 const { user } = storeToRefs(authStore);
 
-// --- 2. ESTADOS ---
 const loading = ref(false);
 const messages = ref([]);
 
-// Form do Perfil
-const profileForm = reactive({
-  name: "",
-  email: "",
-});
-
-// Form da Password
+const profileForm = reactive({ name: "", email: "" });
 const passwordForm = reactive({
   currentPassword: "",
   newPassword: "",
   confirmationPassword: "",
 });
 
-// --- 3. REATIVIDADE (A CORREÇÃO) ---
-// Observamos o 'user' da store. Assim que ele chegar do backend (mesmo após F5),
-// atualizamos o formulário local.
+// Sincronizar dados do utilizador com o formulário
 watch(
   user,
   (newUser) => {
@@ -205,9 +289,8 @@ watch(
     }
   },
   { immediate: true },
-); // immediate: corre também na inicialização se os dados já lá estiverem
+);
 
-// Computed para validação visual instantânea
 const passwordMismatch = computed(() => {
   return (
     passwordForm.newPassword &&
@@ -216,8 +299,6 @@ const passwordMismatch = computed(() => {
   );
 });
 
-// --- 4. AÇÕES ---
-
 function removeMessage(index) {
   messages.value.splice(index, 1);
 }
@@ -225,22 +306,20 @@ function removeMessage(index) {
 async function onUpdateProfile() {
   loading.value = true;
   messages.value = [];
-
   try {
     await authStore.updateProfile({
-      username: user.value.username, // DTO normalmente exige username para identificar
+      username: user.value.username,
       name: profileForm.name,
       email: profileForm.email,
     });
     messages.value.push({
       type: "success",
-      text: "Perfil atualizado com sucesso!",
+      text: "Dados pessoais atualizados com sucesso!",
     });
   } catch (error) {
-    console.error(error);
     messages.value.push({
       type: "danger",
-      text: "Erro ao atualizar perfil. Tente novamente.",
+      text: "Erro ao atualizar perfil. Verifique os dados.",
     });
   } finally {
     loading.value = false;
@@ -248,40 +327,31 @@ async function onUpdateProfile() {
 }
 
 async function onChangePassword() {
-  messages.value = [];
-
-  // Validação Frontend (Ficha 6)
-  if (passwordForm.newPassword !== passwordForm.confirmationPassword) {
-    messages.value.push({
-      type: "danger",
-      text: "A nova password e a confirmação não coincidem.",
-    });
-    return;
-  }
+  if (passwordMismatch.value) return;
 
   loading.value = true;
+  messages.value = [];
   try {
     await authStore.changePassword({
       currentPassword: passwordForm.currentPassword,
       newPassword: passwordForm.newPassword,
       confirmationPassword: passwordForm.confirmationPassword,
     });
-
     messages.value.push({
       type: "success",
-      text: "Password alterada com sucesso!",
+      text: "Password alterada com segurança.",
     });
 
-    // Limpar formulário de segurança
+    // Reset do form de password
     passwordForm.currentPassword = "";
     passwordForm.newPassword = "";
     passwordForm.confirmationPassword = "";
   } catch (error) {
-    // Tenta ler a mensagem de erro do backend se existir
-    const errorMsg = error.data
+    // Tenta obter mensagem específica do backend, senão usa genérica
+    const errorText = error.data
       ? error.data
-      : "Verifique se a password antiga está correta.";
-    messages.value.push({ type: "danger", text: `Erro: ${errorMsg}` });
+      : "A password atual está incorreta.";
+    messages.value.push({ type: "danger", text: errorText });
   } finally {
     loading.value = false;
   }
@@ -289,11 +359,42 @@ async function onChangePassword() {
 </script>
 
 <style scoped>
-/* Pequenos ajustes visuais */
-.card {
-  border: none;
+/* Reutilização do Design System */
+.input-group-text {
+  background-color: transparent;
 }
-.card-header {
-  border-bottom: 0;
+.form-control:focus {
+  box-shadow: none;
+  border-color: #dee2e6;
+}
+.input-group:focus-within {
+  box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+  border-radius: 0.375rem;
+}
+.input-group:focus-within .form-control,
+.input-group:focus-within .input-group-text {
+  border-color: #86b7fe;
+}
+
+/* Variação para Inputs de Perigo (Password) */
+.card-header.bg-danger + .card-body .input-group:focus-within {
+  box-shadow: 0 0 0 0.25rem rgba(220, 53, 69, 0.25);
+}
+.card-header.bg-danger + .card-body .input-group:focus-within .form-control,
+.card-header.bg-danger
+  + .card-body
+  .input-group:focus-within
+  .input-group-text {
+  border-color: #f8d7da;
+}
+
+/* Transições */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>

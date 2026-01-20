@@ -57,7 +57,8 @@ public class AuthenticationFilter implements ContainerRequestFilter {
 
                 @Override
                 public boolean isUserInRole(String roleToCheck) {
-                    return role.equals(roleToCheck);
+                    System.out.println("[DEBUG SECURITY] Utilizador: " + username + " | Role no Token: '" + role + "' | Role pedido: '" + "'");
+                    return role.equals(roleToCheck.trim());
                 }
 
                 @Override

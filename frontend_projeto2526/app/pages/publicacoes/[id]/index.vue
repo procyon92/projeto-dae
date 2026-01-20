@@ -42,21 +42,6 @@
                 {{ publicacao.confidencial ? 'Confidencial' : 'Não Confidencial' }}
               </span>
             </div>
-
-            <div v-if="podeGerir" class="d-grid gap-2 mb-3">
-              <nuxt-link :to="`/publicacoes/${publicacaoId}/editar`" class="btn btn-primary">
-                <i class="bi bi-pencil-square me-2"></i>Editar
-              </nuxt-link>
-
-              <button @click="toggleConfidencialidade" class="btn btn-outline-dark btn-sm">
-                <i class="bi" :class="publicacao.confidencial ? 'bi-unlock' : 'bi-lock'"></i>
-                {{ publicacao.confidencial ? 'Tornar Pública' : 'Tornar Confidencial' }}
-              </button>
-
-              <button @click="confirmarEliminacao" class="btn btn-outline-danger btn-sm">
-                <i class="bi bi-trash me-1"></i> Eliminar
-              </button>
-            </div>
           </div>
 
           <ul class="list-group list-group-flush border-top">
