@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
+import java.io.File;
 
 @Stateless
 public class DocumentoBean {
@@ -26,27 +27,63 @@ public class DocumentoBean {
 
     // NOTA TÉCNICA: Em ambiente real, isto estaria numa variável de ambiente.
     // Para o projeto, vamos usar uma pasta na tua diretoria de utilizador para evitar erros de permissão.
-    private static final String UPLOAD_DIR = System.getProperty("user.home") + "/academics/uploads";
+    private static final String UPLOAD_DIR;
 
-    public void create(InputStream fileContent, String filename, String mimeType, Long publicationId)
+    static {
+        // 1. Tenta ler a configuração do Docker (Environment Variable)
+        // No docker-compose definimos: PROJETO_UPLOADS=/opt/jboss/wildfly/uploads
+        String envPath = System.getenv("PROJETO_UPLOADS");
+
+        if (envPath != null && !envPath.isBlank()) {
+            UPLOAD_DIR = envPath;
+        } else {
+            // 2. Fallback (Para quando corres fora do Docker/Testes)
+            String dir = System.getProperty("jboss.server.data.dir");
+            if (dir == null) {
+                dir = System.getProperty("user.home");
+            }
+            UPLOAD_DIR = dir + File.separator + "uploads";
+        }
+
+        System.out.println(">>> PASTA DE UPLOADS CONFIGURADA PARA: " + UPLOAD_DIR);
+    }
+
+    public void create(InputStream fileContent, String filename, String mimeType, Long publicationId, String usernameLogado)
             throws IOException, IllegalArgumentException {
 
-        // 1. Validar se a Publicação existe (Regra de Integridade)
+        System.out.println("--- DEBUG UPLOAD ---");
+        System.out.println("ID Publicação: " + publicationId);
+
+        // 1. Validar se a Publicação existe
         Publicacao publicacao = em.find(Publicacao.class, publicationId);
         if (publicacao == null) {
             throw new IllegalArgumentException("Publicação com ID " + publicationId + " não encontrada.");
         }
 
-        String usernameLogado = sessionContext.getCallerPrincipal().getName();
+        System.out.println("Username recebido manualmente: " + usernameLogado);
 
-        // Verifica se é Autor
-        boolean isAutor = publicacao.getAutores().stream()
-                .anyMatch(u -> u.getUsername().equals(usernameLogado));
+        // Verifica se é Administrador (Verifica se o nome da role no web.xml é "Administrador")
+        boolean isAdmin = sessionContext.isCallerInRole("Administrador");
+        System.out.println("É Administrador? " + isAdmin);
 
-        if (!isAutor) {
-            throw new SecurityException("Permissão negada: Apenas autores podem adicionar documentos a esta publicação.");
+        // QUEM SÃO OS AUTORES?
+        System.out.println("Autores da Publicação:");
+        for (var autor : publicacao.getAutores()) {
+            System.out.println(" - " + autor.getUsername());
         }
 
+        // Verifica se é Autor (Compara usernames: 'maria' == 'maria')
+        boolean isAutor = publicacao.getAutores().stream()
+                .anyMatch(u -> u.getUsername().equals(usernameLogado));
+        System.out.println("Calculado isAutor: " + isAutor);
+
+        // A Lógica: Se NÃO for Autor E NÃO for Admin, então proíbe.
+        if (!isAutor && !isAdmin) {
+            System.out.println(">>> BLOQUEADO: Lançando SecurityException");
+            throw new SecurityException("Permissão negada: Apenas autores ou administradores podem adicionar documentos.");
+        }
+
+        System.out.println(">>> SUCESSO: A iniciar escrita do ficheiro no path: " + UPLOAD_DIR);
         // 2. Preparar o Sistema de Ficheiros
         var folderPath = Paths.get(UPLOAD_DIR);
         if (!Files.exists(folderPath)) {
@@ -106,37 +143,26 @@ public class DocumentoBean {
             throw new IllegalArgumentException("Documento não encontrado com o ID: " + id);
         }
 
-        String usernameLogado = sessionContext.getCallerPrincipal().getName();
-        boolean isAdmin = sessionContext.isCallerInRole("Administrator");
-
-        boolean isAutor = documento.getPublicacao().getAutores().stream()
-                .anyMatch(u -> u.getUsername().equals(usernameLogado));
-
-        if (!isAdmin && !isAutor) {
-            throw new SecurityException("Permissão negada: Não é o autor do documento nem Administrador.");
-        }
-
-        // 1. Apagar o Ficheiro Físico do Disco
+        // 1. Apagar o Ficheiro Físico
         try {
-            java.nio.file.Path path = java.nio.file.Paths.get(documento.getFilepath());
-            java.nio.file.Files.deleteIfExists(path);
+            // Como guardámos o caminho absoluto na BD (/opt/jboss/...), usamos esse caminho direto.
+            if (documento.getFilepath() != null) {
+                java.nio.file.Path path = java.nio.file.Paths.get(documento.getFilepath());
+                java.nio.file.Files.deleteIfExists(path);
+            }
         } catch (IOException e) {
-            // Logar o erro, mas não impedir a remoção da BD (ou impedir, depende da tua regra de negócio)
-            System.err.println("AVISO: Não foi possível apagar o ficheiro físico: " + documento.getFilepath());
-            e.printStackTrace();
+            // Apenas logamos o erro, para permitir que a BD seja limpa mesmo se o ficheiro já não existir
+            System.err.println("ERRO (Não fatal) ao apagar ficheiro físico: " + e.getMessage());
         }
 
-        // 2. Garantir integridade da relação (JPA)
-        // Se o documento tem uma publicação pai, usamos o método helper para desvincular
+        // 2. Remover da Base de Dados (Gerindo a relação bidirecional)
         if (documento.getPublicacao() != null) {
+            // Remove da lista da publicação para o Hibernate saber que a relação acabou
             documento.getPublicacao().removeDocument(documento);
 
-            // Dica: Como tens orphanRemoval=true na Publicacao, ao removeres da lista,
-            // o JPA vai apagar o registo da BD automaticamente no final da transação.
-            // Mas para sermos explícitos e claros, podemos chamar o remove.
+            // O orphanRemoval=true na Publicacao encarrega-se de fazer o DELETE na tabela documentos
             em.merge(documento.getPublicacao());
         } else {
-            // Caso de segurança (se por acaso existisse um documento sem pai)
             em.remove(documento);
         }
     }

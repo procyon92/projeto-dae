@@ -1,5 +1,6 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
@@ -33,6 +34,7 @@ public class Documento extends Versionable implements Serializable {
     @ManyToOne
     @JoinColumn(name = "publication_id", nullable = false)
     @NotNull
+    @JsonIgnore
     private Publicacao publicacao; // Associação com a Publicação
 
     public Documento() {

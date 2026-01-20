@@ -2,6 +2,7 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
@@ -12,6 +13,7 @@ import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.DocumentoBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.LLMBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Documento;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.TokenIssuer;
 
 import java.io.File;
 import java.io.IOException;
@@ -26,6 +28,9 @@ public class DocumentoService {
 
     @EJB
     private DocumentoBean documentoBean;
+
+    @Inject
+    private AuthService authService;
 
     @Context
     private SecurityContext securityContext;
@@ -68,8 +73,20 @@ public class DocumentoService {
     @POST
     @Path("upload")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
-    public Response upload(MultipartFormDataInput input) throws IOException {
+    public Response upload(MultipartFormDataInput input, @HeaderParam("Authorization") String authHeader) throws IOException {
         Map<String, List<InputPart>> uploadForm = input.getFormDataMap();
+
+        // SEGURANÇA MANUAL
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        }
+
+        String token = authHeader.substring("Bearer".length()).trim();
+        String usernameLogado = TokenIssuer.validateToken(token);
+
+        if (usernameLogado == null) {
+            return Response.status(Response.Status.UNAUTHORIZED).entity("Token inválido ou expirado").build();
+        }
 
         // 1. Obter o ID da Publicação (enviado como string no form-data)
         List<InputPart> idParts = uploadForm.get("publicationId");
@@ -92,7 +109,7 @@ public class DocumentoService {
                 InputStream inputStream = inputPart.getBody(InputStream.class, null);
 
                 // Chamar o EJB para gravar
-                documentoBean.create(inputStream, filename, mimeType, publicationId);
+                documentoBean.create(inputStream, filename, mimeType, publicationId, usernameLogado);
 
             } catch (Exception e) {
                 return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();

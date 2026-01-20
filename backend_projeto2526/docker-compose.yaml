@@ -33,6 +33,12 @@ services:
       - DB_NAME
       - WILDFLY_ADMIN_PASSWORD
       - POSTGRES_DRIVER_VERSION
+      - PROJETO_UPLOADS=/opt/jboss/wildfly/uploads
+      - OLLAMA_HOST=ollama
+    volumes:
+      - ./uploads_data:/opt/jboss/wildfly/uploads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - db
       - smtp

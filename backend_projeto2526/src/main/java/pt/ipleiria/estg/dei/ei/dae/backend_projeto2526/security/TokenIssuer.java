@@ -35,4 +35,18 @@ public class TokenIssuer {
                 .signWith(getSecretKey(), Jwts.SIG.HS256) 
                 .compact();
     }
+
+    public static String validateToken(String token) {
+        try {
+            return Jwts.parser()
+                    .verifyWith(getSecretKey()) // 👈 Sintaxe nova (0.12.x)
+                    .build()
+                    .parseSignedClaims(token)   // 👈 Sintaxe nova para JWS
+                    .getPayload()               // 👈 Antes era .getBody()
+                    .getSubject();
+        } catch (Exception e) {
+            e.printStackTrace(); // Descomenta se quiseres ver o erro no log
+            return null; // Token inválido ou expirado
+        }
+    }
 }

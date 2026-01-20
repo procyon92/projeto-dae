@@ -11,6 +11,7 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
     private List<String> palavrasChave;
     private List<String> tags; // Faltava este!
     private List<String> comentarios; // Faltava este!
+    private List<DocumentoDTO> documentos;
 
     public PublicacaoDetailDTO() {
         super();
@@ -25,6 +26,7 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
         this.palavrasChave = palavrasChave;
         this.tags = new ArrayList<>();
         this.comentarios = new ArrayList<>();
+        this.documentos = new ArrayList<>();
     }
 
     // Getters e Setters
@@ -36,4 +38,6 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
     public void setTags(List<String> tags) { this.tags = tags; }
     public List<String> getComentarios() { return comentarios; }
     public void setComentarios(List<String> comentarios) { this.comentarios = comentarios; }
+    public List<DocumentoDTO> getDocumentos() { return documentos; }
+    public void setDocumentos(List<DocumentoDTO> documentos) { this.documentos = documentos; }
 }

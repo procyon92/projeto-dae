@@ -17,7 +17,22 @@ import java.io.IOException;
 @Stateless
 public class LLMBean {
 
-    private static final String OLLAMA_URL = "http://localhost:11434/api/generate";
+    private static final String OLLAMA_URL = "http://host.docker.internal:11434/api/generate";
+
+    /*
+    static {
+        // Tenta ler a variável de ambiente definida no docker-compose
+        String ollamaHost = System.getenv("OLLAMA_HOST");
+
+        // Se não existir (estás a correr no IntelliJ), usa "localhost"
+        // Se existir (estás no Docker), usa "ollama"
+        String host = (ollamaHost != null && !ollamaHost.isBlank()) ? ollamaHost : "localhost";
+
+        OLLAMA_URL = "http://" + host + ":11434/api/generate";
+        System.out.println(">>> LLM Configurado para: " + OLLAMA_URL);
+    }
+    */
+
     private static final String MODEL = "tinyllama";
     private static final boolean STREAM_ALL_AT_ONCE = false;
     private static final boolean STREAM_TYPEWRITER = false;
@@ -52,10 +67,10 @@ public class LLMBean {
     }
 
     private String callOllamaLocal(String text) throws Exception {
-        String prompt = "Resume este texto em 3 frases em Português: " + text;
+        String prompt = "Resume este texto acadêmico de forma concisa, mas coerente. O texto final deve estar em Português Europeu: " + text;
 
         // 1. CRIAR O OBJETO (Muito mais seguro que concatenar Strings)
-        OllamaRequest requestDTO = new OllamaRequest(MODEL, prompt, STREAM_ALL_AT_ONCE);
+        OllamaRequest requestDTO = new OllamaRequest(MODEL, prompt, STREAM_TYPEWRITER);
 
         Client client = ClientBuilder.newClient();
         try {

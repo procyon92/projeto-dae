@@ -78,6 +78,17 @@ public class PublicacaoService {
         detailDTO.setTags(p.getTags().stream().map(t -> t.getNome()).collect(Collectors.toList()));
         detailDTO.setComentarios(p.getComentarios().stream().map(c -> c.getTexto()).collect(Collectors.toList()));
 
+        if (p.getDocumentos() != null && !p.getDocumentos().isEmpty()) {
+            var docsDTO = p.getDocumentos().stream()
+                    .map(doc -> new pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.DocumentoDTO(
+                            doc.getId(),
+                            doc.getFilename(),
+                            doc.getMimeType()))
+                    .collect(Collectors.toList());
+
+            detailDTO.setDocumentos(docsDTO);
+        }
+
         return Response.ok(detailDTO).build();
     }
 

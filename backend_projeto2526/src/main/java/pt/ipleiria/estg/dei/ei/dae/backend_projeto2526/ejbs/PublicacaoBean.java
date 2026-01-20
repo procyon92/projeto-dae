@@ -53,8 +53,20 @@ public class PublicacaoBean {
     }
 
     // Procurar por ID
-    public Publicacao find(Long id) {
-        return em.find(Publicacao.class, id);
+    public Publicacao find(long id) {
+        Publicacao publicacao = em.find(Publicacao.class, id);
+
+        if (publicacao != null) {
+            // 👇 O TRUQUE DO LAZY LOADING 👇
+            // Ao chamarmos .size(), obrigamos a base de dados a carregar os registos
+            // enquanto a transação ainda está aberta.
+            //publicacao.getDocumentos().size();
+
+            // Alternativa se preferires ser explícito (requer import org.hibernate.Hibernate):
+            Hibernate.initialize(publicacao.getDocumentos());
+        }
+
+        return publicacao;
     }
 
     public void delete(Long id) throws SecurityException {
@@ -100,6 +112,7 @@ public class PublicacaoBean {
             Hibernate.initialize(publicacao.getAutores());
             Hibernate.initialize(publicacao.getTags());
             Hibernate.initialize(publicacao.getComentarios());
+            Hibernate.initialize(publicacao.getDocumentos());
         }
         return publicacao;
     }
