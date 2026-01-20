@@ -3,10 +3,7 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
 import jakarta.annotation.Resource;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.OptimisticLockException;
-import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.*;
 import org.hibernate.Hibernate;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
@@ -57,38 +54,57 @@ public class PublicacaoBean {
         return em.find(Publicacao.class, id);
     }
 
-    public void delete(Long id) throws SecurityException {
+    public void delete(Long id, String usernameLogado, String roleLogado) throws SecurityException {
         Publicacao publicacao = em.find(Publicacao.class, id);
 
         if (publicacao == null) {
-            return; // Ou podes lançar uma exceção de "Não encontrado"
+            throw new EntityNotFoundException("Publicação não encontrada.");
         }
 
-        // 1. Quem está a tentar apagar?
-        String usernameLogado = sessionContext.getCallerPrincipal().getName();
-
-        // 2. Verificar se o utilizador é um dos autores
+        // 1. Verificar se o utilizador é um dos autores
         boolean isAutor = publicacao.getAutores().stream()
                 .anyMatch(a -> a.getUsername().equals(usernameLogado));
 
-        // 3. Regra de Ouro: Se não for autor E não for Administrador/Responsável, nega o acesso
-        if (!isAutor && !sessionContext.isCallerInRole("Administrador")) {
+        // 2. Verificar se tem papel de gestão
+        boolean isGestor = "Administrador".equalsIgnoreCase(roleLogado) ||
+                "Responsavel".equalsIgnoreCase(roleLogado);
+
+        // 3. REGRA: Só apaga se for Autor OU se for Administrador/Responsável
+        if (!isAutor && !isGestor) {
             throw new SecurityException("Não tem permissões para remover esta publicação.");
         }
 
-        // 4. Se passou as verificações, remove
+        // 4. Limpeza de relações para evitar erro 500 de integridade (Ficha 4)
+        publicacao.getTags().clear();
+
         em.remove(publicacao);
     }
 
     // EP14: Listar Publicações Ativas/Públicas com Paginação
-    public List<Publicacao> getAll(int page, int size, String username) {
-        return em.createQuery(
-                        "SELECT DISTINCT p FROM Publicacao p " +
-                                "LEFT JOIN FETCH p.autores " + // Isto "acorda" os autores
-                                "WHERE p.confidencial = false OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username) " +
-                                "ORDER BY p.dataPublicacao DESC", Publicacao.class)
-                .setParameter("username", username)
-                .setFirstResult((page - 1) * size)
+    public List<Publicacao> getAll(int page, int size, String username, String role) {
+        // Em vez de sessionContext, comparamos a String que vem do Service
+        // Usamos equalsIgnoreCase para evitar problemas de maiúsculas/minúsculas
+        boolean hasFullAccess = "Administrador".equalsIgnoreCase(role) ||
+                "Responsavel".equalsIgnoreCase(role);
+
+        TypedQuery<Publicacao> query;
+
+        if (hasFullAccess) {
+            // Vê tudo
+            query = em.createQuery(
+                    "SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores ORDER BY p.dataPublicacao DESC",
+                    Publicacao.class);
+        } else {
+            // Vê públicas + as suas
+            query = em.createQuery(
+                    "SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores " +
+                            "WHERE p.confidencial = false OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username) " +
+                            "ORDER BY p.dataPublicacao DESC",
+                    Publicacao.class);
+            query.setParameter("username", username);
+        }
+
+        return query.setFirstResult((page - 1) * size)
                 .setMaxResults(size)
                 .getResultList();
     }
@@ -116,10 +132,10 @@ public class PublicacaoBean {
     }
 
     // EP19: Consultar Publicações Confidenciais (Apenas para Responsáveis)
-    public List<Publicacao> getConfidenciais() {
-        return em.createQuery("SELECT p FROM Publicacao p WHERE p.confidencial = true", Publicacao.class)
-                .getResultList();
-    }
+//    public List<Publicacao> getConfidenciais() {
+//        return em.createQuery("SELECT p FROM Publicacao p WHERE p.confidencial = true", Publicacao.class)
+//                .getResultList();
+//    }
 
     // EP18: Alterar Visibilidade
     public void updateVisibility(Long id, boolean confidencial) {
@@ -129,7 +145,7 @@ public class PublicacaoBean {
         }
     }
 
-    public void update(Long id, PublicacaoDetailDTO pDTO, String usernameLogado)
+    public void update(Long id, PublicacaoDetailDTO pDTO, String usernameLogado, String roleLogado)
             throws OptimisticLockException, SecurityException {
 
         Publicacao p = em.find(Publicacao.class, id);
@@ -137,44 +153,49 @@ public class PublicacaoBean {
             throw new EntityNotFoundException("Publicação com ID " + id + " não encontrada.");
         }
 
-        // SEGURANÇA: Verificar se é Autor ou Responsável
+        // --- NOVA LÓGICA DE SEGURANÇA SEM SESSIONCONTEXT ---
+
+        // 1. Verificar se é autor
         boolean isAutor = p.getAutores().stream()
                 .anyMatch(a -> a.getUsername().equals(usernameLogado));
 
-        if (!isAutor && !sessionContext.isCallerInRole("Responsavel")) {
+        // 2. Verificar se é administrador ou responsável (usando a String que vem do Service)
+        boolean isGestor = "Administrador".equalsIgnoreCase(roleLogado) ||
+                "Responsavel".equalsIgnoreCase(roleLogado);
+
+        // 3. Se não for nem autor nem gestor, bloqueia
+        if (!isAutor && !isGestor) {
             throw new SecurityException("Não tem permissão para editar esta publicação.");
         }
 
-        // LOCK OTIMISTA
+        // --- LOCK OTIMISTA ---
         if (pDTO.getVersion() < p.getVersion()) {
             throw new OptimisticLockException("Conflito de edição: a publicação foi alterada por outro utilizador.");
         }
 
-        // ATUALIZAÇÃO DOS CAMPOS
+        // --- ATUALIZAÇÃO ---
         p.setTitulo(pDTO.getTitulo());
         p.setResumo(pDTO.getResumo());
         p.setPalavrasChave(pDTO.getPalavrasChave());
         p.setConfidencial(pDTO.isConfidencial());
         p.setTipo(pDTO.getTipo());
 
-        // 5. ATUALIZAÇÃO DE RELAÇÕES (Tags)
-        // Certifica-te que o PublicacaoDetailDTO tem um getTags() que devolve List<TagDTO>
+        // Atualização das Tags (conforme já tinhas)
         if (pDTO.getTags() != null) {
-            p.getTags().clear(); // Remove as associações antigas
-
-            for (String tagName : pDTO.getTags()) { // O DTO traz Strings (nomes das tags)
-                // Procuramos a entidade Tag na base de dados pelo NOME
-                Tag t = em.createQuery("SELECT t FROM Tag t WHERE t.nome = :nome", Tag.class)
-                        .setParameter("nome", tagName)
-                        .getSingleResult();
-
-                if (t != null) {
+            p.getTags().clear();
+            for (String tagName : pDTO.getTags()) {
+                try {
+                    Tag t = em.createQuery("SELECT t FROM Tag t WHERE t.nome = :nome", Tag.class)
+                            .setParameter("nome", tagName)
+                            .getSingleResult();
                     p.getTags().add(t);
+                } catch (NoResultException e) {
+                    // Ignora ou cria a tag se necessário
                 }
             }
         }
 
         em.merge(p);
-        em.flush(); // Gatilho para o OptimisticLockException
+        em.flush();
     }
 }

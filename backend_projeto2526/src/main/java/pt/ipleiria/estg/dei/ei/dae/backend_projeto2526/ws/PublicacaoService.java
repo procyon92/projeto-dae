@@ -34,20 +34,26 @@ public class PublicacaoService {
     // EP14: Listagem Geral - Todos os roles podem ver
     @GET
     @Path("/")
-    @PermitAll
+    @Authenticated
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getAll(
             @QueryParam("page") @DefaultValue("1") int page,
-            @QueryParam("size") @DefaultValue("10") int size,
-            @Context SecurityContext securityContext) {
+            @QueryParam("size") @DefaultValue("10") int size) {
 
-        String username = null;
-        if (securityContext.getUserPrincipal() != null) {
-            username = securityContext.getUserPrincipal().getName();
-        }
+        // O securityContext.getUserPrincipal().getName() nunca será null se tiveres o @Authenticated
+        String username = securityContext.getUserPrincipal().getName();
 
-        List<Publicacao> publicacoes = publicacaoBean.getAll(page, size, username);
+        // Descobrir qual é o role para passar ao Bean
+        String role = "";
+        if (securityContext.isUserInRole("Administrador")) role = "Administrador";
+        else if (securityContext.isUserInRole("Responsavel")) role = "Responsavel";
+        else if (securityContext.isUserInRole("Colaborador")) role = "Colaborador";
 
-        // Conversão direta aqui:
+        // O Bean já tem a lógica:
+        // - Se Admin/Responsável -> Vê tudo
+        // - Se Colaborador -> Vê públicas OU as suas próprias
+        List<Publicacao> publicacoes = publicacaoBean.getAll(page, size, username, role);
+
         List<PublicacaoDTO> dtos = publicacoes.stream()
                 .map(Publicacao::toDTO)
                 .collect(Collectors.toList());
@@ -99,18 +105,19 @@ public class PublicacaoService {
 
     // EP17: Editar - Colaborador (as suas) ou Responsavel/Admin (todas)
     @PUT
-    @Path("{id}/editar")
+    @Path("{id}")
     @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
     public Response update(@PathParam("id") Long id, PublicacaoDetailDTO pDTO) {
-        try {
-            String username = securityContext.getUserPrincipal().getName();
-            publicacaoBean.update(id, pDTO, username);
-            return Response.ok().build();
-        } catch (OptimisticLockException e) {
-            return Response.status(Response.Status.CONFLICT).entity(e.getMessage()).build();
-        } catch (SecurityException e) {
-            return Response.status(Response.Status.FORBIDDEN).entity(e.getMessage()).build();
-        }
+        String username = securityContext.getUserPrincipal().getName();
+
+        // Mapeamento manual do role para garantir que a String chega correta ao Bean
+        String role = "";
+        if (securityContext.isUserInRole("Administrador")) role = "Administrador";
+        else if (securityContext.isUserInRole("Responsavel")) role = "Responsavel";
+        else if (securityContext.isUserInRole("Colaborador")) role = "Colaborador";
+
+        publicacaoBean.update(id, pDTO, username, role);
+        return Response.ok().build();
     }
 
     // EP18: Visibilidade - Apenas Responsavel ou Admin
@@ -123,42 +130,49 @@ public class PublicacaoService {
     }
 
     // EP19: Consultar Ocultas - Apenas Responsavel ou Admin
-    @GET
-    @Path("confidenciais")
-    @RolesAllowed({"Responsavel", "Administrador"})
-    public Response getConfidencialPublicacoes() {
-        var confidenciais = publicacaoBean.getConfidenciais();
-        return Response.ok(confidenciais.stream().map(Publicacao::toDTO).collect(Collectors.toList())).build();
-    }
+//    @GET
+//    @Path("confidenciais")
+//    @RolesAllowed({"Responsavel", "Administrador"})
+//    public Response getConfidencialPublicacoes() {
+//        var confidenciais = publicacaoBean.getConfidenciais();
+//        return Response.ok(confidenciais.stream().map(Publicacao::toDTO).collect(Collectors.toList())).build();
+//    }
 
     // EP20: Criar
     @POST
     @Path("/")
-    @RolesAllowed({"Colaborador, Responsavel, Administrador"})
+    @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
     public Response create(PublicacaoDetailDTO pDTO) {
         String username = securityContext.getUserPrincipal().getName();
+
         publicacaoBean.create(
                 pDTO.getTitulo(),
-                pDTO.getDataPublicacao(), // Agora como String no DTO
+                pDTO.getDataPublicacao(),
                 pDTO.getTipo(),
                 pDTO.getResumo(),
                 pDTO.getPalavrasChave(),
                 pDTO.isConfidencial(),
-                pDTO.getAreaCientifica(),
-                username
+                username,            // 7º parâmetro: usernameLogado
+                pDTO.getAreaCientifica() // 8º parâmetro: areaCientifica
         );
         return Response.status(Response.Status.CREATED).build();
     }
 
     @DELETE
     @Path("{id}")
-    @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response delete(@PathParam("id") Long id) {
-        try {
-            publicacaoBean.delete(id);
-            return Response.ok().build();
-        } catch (SecurityException e) {
-            return Response.status(Response.Status.FORBIDDEN).entity(e.getMessage()).build();
-        }
+        String username = securityContext.getUserPrincipal().getName();
+
+        // Identificar o role para passar ao Bean
+        String role = "";
+        if (securityContext.isUserInRole("Administrador")) role = "Administrador";
+        else if (securityContext.isUserInRole("Responsavel")) role = "Responsavel";
+        else if (securityContext.isUserInRole("Colaborador")) role = "Colaborador";
+
+        // O Bean agora trata a lógica com as Strings que enviamos
+        publicacaoBean.delete(id, username, role);
+
+        return Response.ok().build();
     }
 }

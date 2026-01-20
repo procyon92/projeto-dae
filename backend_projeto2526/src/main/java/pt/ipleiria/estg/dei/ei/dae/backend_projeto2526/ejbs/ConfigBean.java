@@ -74,6 +74,20 @@ public class ConfigBean {
         }
 
         try {
+            userBean.create(
+                    "maria2",
+                    "123",
+                    "Maria2 Responsável",
+                    "maria2@academics.pt",
+                    "Responsavel"
+            );
+        } catch (MyEntityExistsException e) {
+            logger.warning("Responsavel user already exists: " + e.getMessage());
+        } catch (Exception e) {
+            logger.severe("Error creating responsavel: " + e.getMessage());
+        }
+
+        try {
             List<String> stringsPubA = new ArrayList<>();
             stringsPubA.add("Java");
             stringsPubA.add("Jakarta");
