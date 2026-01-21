@@ -224,4 +224,14 @@ public class Publicacao implements Serializable {
         documentos.remove(documento);
         documento.setPublicacao(null);
     }
+
+    public void addTag(Tag tag) {
+        tags.add(tag);
+        tag.getPublicacoes().add(this); // keep both sides in sync
+    }
+
+    public void removeTag(Tag tag) {
+        tags.remove(tag);
+        tag.getPublicacoes().remove(this);
+    }
 }

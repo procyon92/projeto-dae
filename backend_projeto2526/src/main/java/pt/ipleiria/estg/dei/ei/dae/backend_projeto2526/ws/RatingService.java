@@ -13,7 +13,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyConstraintVi
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
 
-@Path("ratings")
+@Path("publicacoes/{id}/ratings")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 @Authenticated
@@ -26,7 +26,6 @@ public class RatingService {
     private SecurityContext securityContext;
 
     @POST
-    @Path("{id}")
     public Response createOrUpdateRating(@PathParam("id") long publicacaoId, RatingDTO ratingDTO) throws MyConstraintViolationException, MyEntityNotFoundException {
         String username = securityContext.getUserPrincipal().getName();
         try {
