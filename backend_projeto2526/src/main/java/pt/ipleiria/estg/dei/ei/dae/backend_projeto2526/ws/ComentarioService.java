@@ -12,7 +12,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Comentario;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
 
-@Path("comentarios")
+@Path("publicacoes/{id}/comentarios")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 @Authenticated
@@ -25,7 +25,6 @@ public class ComentarioService {
     private SecurityContext securityContext;
 
     @POST
-    @Path("/{id}")
     public Response adicionarComentario(@PathParam("id") long publicacao_id, ComentarioDTO comentarioDTO) throws MyEntityNotFoundException {
         String username = securityContext.getUserPrincipal().getName();
         try {
@@ -37,7 +36,7 @@ public class ComentarioService {
     }
 
     @PATCH
-    @Path("/{id}/{idComentario}")
+    @Path("{idComentario}/visibilidade")
     public Response alterarVisibilidadeComentario(@PathParam("id") long publicacao_id, @PathParam("idComentario") int comentario_id,  ComentarioDTO comentarioDTO) throws MyEntityNotFoundException {
         try{
             Comentario comentario = comentarioBean.find(comentario_id);

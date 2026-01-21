@@ -141,7 +141,7 @@ public class TagBean {
         }
 
         em.lock(tag, LockModeType.OPTIMISTIC);
-        tag.addPublicacao(publicacao);
+        publicacao.addTag(tag);
     }
 
     public void dissociateTagPublicacao(int id, long publicacaoId) throws MyEntityNotFoundException {
@@ -156,6 +156,6 @@ public class TagBean {
         }
 
         em.lock(tag, LockModeType.OPTIMISTIC);
-        tag.removePublicacao(publicacao);
+        publicacao.removeTag(tag);
     }
 }
