@@ -8,7 +8,7 @@ import java.util.Date;
 
 @Entity
 @Table(name = "comentarios")
-public class Comentario implements Serializable {
+public class Comentario extends Versionable implements Serializable {
     //region Attributes
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

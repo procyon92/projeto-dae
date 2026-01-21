@@ -6,6 +6,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Rating;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 
 @Stateless
@@ -35,6 +36,7 @@ public class RatingBean {
         }
 
         Rating rating = new Rating(value, author, publicacao);
+        em.persist(rating);
     }
     //endregion
 
@@ -45,6 +47,25 @@ public class RatingBean {
             throw new MyEntityNotFoundException("Rating with id '" + id + "' not found");
         }
         return rating;
+    }
+
+    public Rating findExisting(String username, long publicacaoId) throws MyEntityNotFoundException {
+        try {
+            return em.createQuery(
+                            "SELECT r FROM Rating r " +
+                                    "WHERE r.user.username = :username " +
+                                    "AND r.publicacao.id = :publicacaoId",
+                            Rating.class)
+                    .setParameter("username", username)
+                    .setParameter("publicacaoId", publicacaoId)
+                    .getSingleResult();
+
+        } catch (Exception e) {
+            throw new MyEntityNotFoundException(
+                    "Rating not found for user " + username +
+                            " and publication " + publicacaoId
+            );
+        }
     }
     //endregion
 

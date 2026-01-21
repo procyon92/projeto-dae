@@ -6,6 +6,7 @@ import jakarta.ejb.Startup;
 import jakarta.inject.Inject;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,15 @@ public class ConfigBean {
 
     @Inject
     private EmailBean emailBean;
+
+    @Inject
+    private TagBean tagBean;
+
+    @Inject
+    private RatingBean ratingBean;
+
+    @Inject
+    private ComentarioBean comentarioBean;
 
     @PostConstruct
     public void populateDB() {
@@ -142,6 +152,41 @@ public class ConfigBean {
             logger.info("Publicações de teste criadas com sucesso!");
         } catch (Exception e) {
             logger.severe("Erro ao criar publicações no ConfigBean: " + e.getMessage());
+        }
+
+        try{
+            tagBean.create("Tag 1");
+            tagBean.create("Tag 2");
+            tagBean.create("Tag 3");
+            tagBean.create("Tag 4");
+
+            logger.info("Tags de teste criadas com sucesso!");
+        } catch (MyEntityExistsException e) {
+            logger.severe("Falha ao criar tags no arranque: " + e.getMessage());
+        }
+
+        try{
+            ratingBean.create(5, "maria", 2);
+            ratingBean.create(3, "joao", 2);
+            ratingBean.create(2, "admin", 2);
+            ratingBean.create(4, "joao", 1);
+            ratingBean.create(5, "maria", 1);
+            ratingBean.create(1, "admin", 1);
+
+            logger.info("Ratings de teste criadas com sucesso!");
+        } catch (MyEntityNotFoundException e) {
+            logger.severe("Falha ao criar ratings no arranque: " + e.getMessage());
+        }
+
+        try{
+            comentarioBean.create("Este é o primeiro comentário na publicacao 1", "maria", 1);
+            comentarioBean.create("Este é o segundo comentário na publicacao 1", "joao", 1);
+            comentarioBean.create("Este é o primeiro comentário na publicacao 2","joao", 2);
+            comentarioBean.create("Este é o segundo comentário na publicacao 2","maria", 2);
+
+            logger.info("Comentarios de teste criados com sucesso!");
+        } catch (MyEntityNotFoundException e) {
+            logger.severe("Falha ao criar comentarios no arranque: " + e.getMessage());
         }
 
         try {
