@@ -11,7 +11,7 @@ import java.util.List;
 @Entity
 @Table(name = "tags",
        uniqueConstraints = {@UniqueConstraint(columnNames = "nome")})
-public class Tag implements Serializable {
+public class Tag extends Versionable implements Serializable {
     //region Attributes
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -72,4 +72,20 @@ public class Tag implements Serializable {
     }
 
     //endregion
+
+    public void addUser(User user) {
+        this.users.add(user);
+    }
+
+    public void removeUser(User user) {
+        this.users.remove(user);
+    }
+
+    public void addPublicacao(Publicacao publicacao) {
+        this.publicacoes.add(publicacao);
+    }
+
+    public void removePublicacao(Publicacao publicacao) {
+        this.publicacoes.remove(publicacao);
+    }
 }

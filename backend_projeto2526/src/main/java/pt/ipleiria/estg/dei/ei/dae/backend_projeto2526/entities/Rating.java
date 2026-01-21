@@ -11,7 +11,7 @@ import java.io.Serializable;
         uniqueConstraints = {
                 @UniqueConstraint(columnNames = {"user_id", "publicacao_id"})
         })
-public class Rating implements Serializable {
+public class Rating extends Versionable implements Serializable {
     //region Attributes
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

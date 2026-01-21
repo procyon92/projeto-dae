@@ -1,15 +1,20 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
 
+import jakarta.ejb.EJB;
 import jakarta.ejb.Stateless;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
 import jakarta.validation.ConstraintViolationException;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyConstraintViolationException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
+
+import java.util.List;
 
 @Stateless
 public class TagBean {
@@ -17,26 +22,30 @@ public class TagBean {
     @PersistenceContext
     private EntityManager em;
 
+    @EJB
+    private UserBean userBean;
+
+    @EJB
+    private PublicacaoBean publicacaoBean;
+
     //region CRUD Operations
     //region Create a New Tag
-    public void create(String nome) throws Exception {
+    public void create(String nome) throws MyEntityExistsException {
         if(exists(nome)){
             throw new MyEntityExistsException(
                     "Tag with name '" + nome + "'already exists"
             );
         }
-        try {
-            Tag tag = new Tag(nome);
-            em.persist(tag);
-        }catch(Exception e){
-            throw new Exception(e.getMessage());
-        }
+        Tag tag = new Tag(nome);
+        em.persist(tag);
     }
     //endregion
 
     //region Read an Existing Tag
-    public Tag find(String nome) throws MyEntityNotFoundException {
-        Tag tag = em.find(Tag.class, nome);
+    public Tag findByName(String nome) throws MyEntityNotFoundException {
+        Tag tag = em.createQuery("SELECT t FROM Tag t WHERE t.nome = :nome", Tag.class)
+                .setParameter("nome", nome)
+                .getSingleResult();
         if(tag ==null){
             throw new MyEntityNotFoundException("Tag with name '"+ nome + "' not found");
         }
@@ -54,7 +63,7 @@ public class TagBean {
 
     //region Edit an existing Tag
     public Tag update(String nomeOld, String nomeNew) throws MyEntityNotFoundException {
-        Tag tag = this.find(nomeOld);
+        Tag tag = this.findByName(nomeOld);
         if(tag == null){
             throw new MyEntityNotFoundException("Tag with name '"+ nomeOld + "' not found");
         }
@@ -88,5 +97,65 @@ public class TagBean {
         );
         query.setParameter("nome", nome);
         return (Long)query.getSingleResult() > 0L;
+    }
+
+    public void associateTagUser(int id, String username) throws MyEntityNotFoundException {
+        User user = userBean.find(username);
+        if (user == null){
+            throw new MyEntityNotFoundException("User with username '"+ username + "' not found");
+        }
+
+        Tag tag = findById(id);
+        if (tag == null){
+            throw new MyEntityNotFoundException("Tag with id '"+ id + "' not found");
+        }
+
+        em.lock(tag, LockModeType.OPTIMISTIC);
+        tag.addUser(user);
+    }
+
+    public void dissociateTagUser(int id, String username) throws MyEntityNotFoundException {
+        User user = userBean.find(username);
+        if (user == null){
+            throw new MyEntityNotFoundException("User with username '"+ username + "' not found");
+        }
+
+        Tag tag = findById(id);
+        if (tag == null){
+            throw new MyEntityNotFoundException("Tag with id '"+ id + "' not found");
+        }
+
+        em.lock(tag, LockModeType.OPTIMISTIC);
+        tag.removeUser(user);
+    }
+
+    public void associateTagPublicacao(int id, long publicacaoId) throws MyEntityNotFoundException {
+        Tag tag = findById(id);
+        if (tag == null){
+            throw new MyEntityNotFoundException("Tag with id '"+ id + "' not found");
+        }
+
+        Publicacao publicacao = publicacaoBean.find(publicacaoId);
+        if (publicacao == null){
+            throw new MyEntityNotFoundException("Publication with id '"+ id + "' not found");
+        }
+
+        em.lock(tag, LockModeType.OPTIMISTIC);
+        tag.addPublicacao(publicacao);
+    }
+
+    public void dissociateTagPublicacao(int id, long publicacaoId) throws MyEntityNotFoundException {
+        Tag tag = findById(id);
+        if (tag == null){
+            throw new MyEntityNotFoundException("Tag with id '"+ id + "' not found");
+        }
+
+        Publicacao publicacao = publicacaoBean.find(publicacaoId);
+        if (publicacao == null){
+            throw new MyEntityNotFoundException("Publication with id '"+ id + "' not found");
+        }
+
+        em.lock(tag, LockModeType.OPTIMISTIC);
+        tag.removePublicacao(publicacao);
     }
 }

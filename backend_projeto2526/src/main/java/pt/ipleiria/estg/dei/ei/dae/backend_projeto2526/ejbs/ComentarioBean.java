@@ -23,7 +23,7 @@ public class ComentarioBean {
     //region CRUD Operations
 
     //region Create a New Comentario
-    public void create(String text, String username, Long id) throws MyEntityNotFoundException {
+    public void create(String text, String username, long id) throws MyEntityNotFoundException {
         var author = userBean.find(username);
         if  (author == null) {
             throw new MyEntityNotFoundException("Author with username '" + username + "' not found");
@@ -57,6 +57,16 @@ public class ComentarioBean {
         }
         em.lock(comentario, LockModeType.OPTIMISTIC);
         comentario.setTexto(text);
+        return comentario;
+    }
+
+    public Comentario setVisibility(int id, boolean visible) throws MyEntityNotFoundException {
+        Comentario comentario = find(id);
+        if(comentario == null){
+            throw new MyEntityNotFoundException("Comentario with id '" + id + "' not found");
+        }
+        em.lock(comentario, LockModeType.OPTIMISTIC);
+        comentario.setVisibilidade(visible);
         return comentario;
     }
     //endregion
