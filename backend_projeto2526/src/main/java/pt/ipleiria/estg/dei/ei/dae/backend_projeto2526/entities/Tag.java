@@ -72,4 +72,20 @@ public class Tag extends Versionable implements Serializable {
     }
 
     //endregion
+
+    public void addUser(User user) {
+        this.users.add(user);
+    }
+
+    public void removeUser(User user) {
+        this.users.remove(user);
+    }
+
+    public void addPublicacao(Publicacao publicacao) {
+        this.publicacoes.add(publicacao);
+    }
+
+    public void removePublicacao(Publicacao publicacao) {
+        this.publicacoes.remove(publicacao);
+    }
 }
