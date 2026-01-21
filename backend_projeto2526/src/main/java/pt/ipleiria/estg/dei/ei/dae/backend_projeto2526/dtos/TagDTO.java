@@ -1,5 +1,7 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos;
 
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
+
 public class TagDTO {
     //region Attributes
     private int id;
@@ -35,4 +37,11 @@ public class TagDTO {
         this.nome = nome;
     }
     //endregion
+
+    public static TagDTO from(Tag tag) {
+        return new TagDTO(
+                tag.getId(),
+                tag.getNome()
+        );
+    }
 }

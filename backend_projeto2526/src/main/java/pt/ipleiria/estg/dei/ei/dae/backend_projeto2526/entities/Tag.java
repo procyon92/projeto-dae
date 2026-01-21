@@ -11,7 +11,7 @@ import java.util.List;
 @Entity
 @Table(name = "tags",
        uniqueConstraints = {@UniqueConstraint(columnNames = "nome")})
-public class Tag implements Serializable {
+public class Tag extends Versionable implements Serializable {
     //region Attributes
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

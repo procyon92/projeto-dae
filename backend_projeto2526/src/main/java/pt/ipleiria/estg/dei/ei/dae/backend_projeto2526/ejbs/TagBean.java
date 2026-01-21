@@ -19,24 +19,22 @@ public class TagBean {
 
     //region CRUD Operations
     //region Create a New Tag
-    public void create(String nome) throws Exception {
+    public void create(String nome) throws MyEntityExistsException {
         if(exists(nome)){
             throw new MyEntityExistsException(
                     "Tag with name '" + nome + "'already exists"
             );
         }
-        try {
-            Tag tag = new Tag(nome);
-            em.persist(tag);
-        }catch(Exception e){
-            throw new Exception(e.getMessage());
-        }
+        Tag tag = new Tag(nome);
+        em.persist(tag);
     }
     //endregion
 
     //region Read an Existing Tag
-    public Tag find(String nome) throws MyEntityNotFoundException {
-        Tag tag = em.find(Tag.class, nome);
+    public Tag findByName(String nome) throws MyEntityNotFoundException {
+        Tag tag = em.createQuery("SELECT t FROM Tag t WHERE t.nome = :nome", Tag.class)
+                .setParameter("nome", nome)
+                .getSingleResult();
         if(tag ==null){
             throw new MyEntityNotFoundException("Tag with name '"+ nome + "' not found");
         }
@@ -54,7 +52,7 @@ public class TagBean {
 
     //region Edit an existing Tag
     public Tag update(String nomeOld, String nomeNew) throws MyEntityNotFoundException {
-        Tag tag = this.find(nomeOld);
+        Tag tag = this.findByName(nomeOld);
         if(tag == null){
             throw new MyEntityNotFoundException("Tag with name '"+ nomeOld + "' not found");
         }
