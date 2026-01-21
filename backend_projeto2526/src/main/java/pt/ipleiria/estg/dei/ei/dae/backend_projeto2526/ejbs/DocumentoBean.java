@@ -15,6 +15,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 import java.io.File;
+import java.nio.file.Path;
 
 @Stateless
 public class DocumentoBean {
@@ -85,26 +86,43 @@ public class DocumentoBean {
 
         System.out.println(">>> SUCESSO: A iniciar escrita do ficheiro no path: " + UPLOAD_DIR);
         // 2. Preparar o Sistema de Ficheiros
-        var folderPath = Paths.get(UPLOAD_DIR);
-        if (!Files.exists(folderPath)) {
-            // Cria a pasta se ela não existir (ex: C:/Users/Tu/academics/uploads)
-            Files.createDirectories(folderPath);
-        }
-
-        // 3. Gerar um nome único (UUID) para evitar sobreposição de ficheiros
-        // Exemplo: se o user envia "tese.pdf", nós guardamos como "550e8400-e29b..._tese.pdf"
+        Path folderPath = java.nio.file.Paths.get(UPLOAD_DIR);
         String uniqueFilename = UUID.randomUUID().toString() + "_" + filename;
-        var filePath = folderPath.resolve(uniqueFilename);
+        Path filePath = folderPath.resolve(uniqueFilename);
 
-        // 4. STREAMING: Escrever os dados no disco
-        // Usamos o copy com REPLACE_EXISTING para garantir atomicidade
-        Files.copy(fileContent, filePath, StandardCopyOption.REPLACE_EXISTING);
+        try {
+            // 3. Garantir que a diretoria existe (Cria se não existir)
+            if (!Files.exists(folderPath)) {
+                Files.createDirectories(folderPath);
+                System.out.println(">>> Diretoria criada: " + folderPath.toString());
+            }
+
+            // 4. STREAMING: Escrever os dados no disco
+            // Envolvido em Try-Catch para apanhar AccessDeniedException
+            Files.copy(fileContent, filePath, StandardCopyOption.REPLACE_EXISTING);
+            System.out.println(">>> Ficheiro escrito com sucesso em: " + filePath.toString());
+
+        } catch (IOException e) {
+            // CRÍTICO: Se der erro de disco/permissões, lançamos EJBException.
+            // Isto força o Container a fazer ROLLBACK à BD (não grava nada).
+            System.err.println("ERRO CRÍTICO DE I/O: " + e.getMessage());
+            e.printStackTrace();
+            throw new jakarta.ejb.EJBException("Erro ao gravar ficheiro no disco. Verifique as permissões do Docker.", e);
+        }
 
         // 5. Atualizar a Base de Dados (Apenas Metadados)
         // Guardamos o caminho físico (filePath) e associamos à publicação
         Documento documento = new Documento(filename, filePath.toString(), mimeType, publicacao);
         publicacao.addDocument(documento); // O método helper que criámos na entidade
         em.merge(publicacao); // O CascadeType.ALL vai persistir o documento automaticamente
+    }
+
+    public void updatePublicacaoSummary(Long documentoId, String summary) {
+        Documento doc = em.find(Documento.class, documentoId);
+        if (doc != null && doc.getPublicacao() != null) {
+            doc.getPublicacao().setResumo(summary);
+            em.merge(doc.getPublicacao());
+        }
     }
 
     public Documento find(Long id) {
@@ -145,24 +163,33 @@ public class DocumentoBean {
 
         // 1. Apagar o Ficheiro Físico
         try {
-            // Como guardámos o caminho absoluto na BD (/opt/jboss/...), usamos esse caminho direto.
             if (documento.getFilepath() != null) {
-                java.nio.file.Path path = java.nio.file.Paths.get(documento.getFilepath());
-                java.nio.file.Files.deleteIfExists(path);
+                Path path = java.nio.file.Paths.get(documento.getFilepath());
+                boolean deleted = java.nio.file.Files.deleteIfExists(path);
+                if (deleted) {
+                    System.out.println("Ficheiro físico apagado: " + path);
+                } else {
+                    System.out.println("Ficheiro físico não existia (ignorado): " + path);
+                }
             }
         } catch (IOException e) {
-            // Apenas logamos o erro, para permitir que a BD seja limpa mesmo se o ficheiro já não existir
-            System.err.println("ERRO (Não fatal) ao apagar ficheiro físico: " + e.getMessage());
+            System.err.println("AVISO: Erro ao apagar ficheiro físico (mas vou apagar da BD): " + e.getMessage());
         }
 
-        // 2. Remover da Base de Dados (Gerindo a relação bidirecional)
-        if (documento.getPublicacao() != null) {
-            // Remove da lista da publicação para o Hibernate saber que a relação acabou
-            documento.getPublicacao().removeDocument(documento);
+        // 2. Remover da Base de Dados (Gestão Bidirecional Robusta)
+        Publicacao publicacao = documento.getPublicacao();
 
-            // O orphanRemoval=true na Publicacao encarrega-se de fazer o DELETE na tabela documentos
-            em.merge(documento.getPublicacao());
+        if (publicacao != null) {
+            // A. Remove da lista do pai (memória)
+            publicacao.removeDocument(documento);
+
+            // B. Anula a referência no filho (opcional, mas boa prática)
+            documento.setPublicacao(null);
+
+            // C. Grava o pai atualizado. O JPA deteta que o filho saiu da lista e faz o DELETE.
+            em.merge(publicacao);
         } else {
+            // Se for órfão (não deveria acontecer, mas defensive coding), remove direto.
             em.remove(documento);
         }
     }

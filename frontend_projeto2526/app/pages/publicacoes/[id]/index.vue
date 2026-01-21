@@ -354,7 +354,12 @@ async function generateSummary(docId) {
       method: 'POST',
       headers: { Authorization: `Bearer ${authStore.token}` }
     });
-    summaryResult.value = text;
+    if (publicacao.value) {
+      publicacao.value.resumo = text;
+    }
+
+    summaryResult.value = null;
+    //alert("Resumo gerado e guardado com sucesso!");
   } catch (err) {
     summaryResult.value = null;
     alert("Erro ao gerar resumo: O serviço de IA pode estar indisponível.");
