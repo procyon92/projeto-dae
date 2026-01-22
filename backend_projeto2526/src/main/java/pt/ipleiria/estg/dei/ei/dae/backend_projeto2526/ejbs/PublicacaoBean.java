@@ -4,6 +4,7 @@ import jakarta.annotation.Resource;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.persistence.*;
+import jakarta.persistence.criteria.*;
 import org.hibernate.Hibernate;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
@@ -12,6 +13,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Stateless
@@ -136,6 +138,72 @@ public class PublicacaoBean {
 //        return em.createQuery("SELECT p FROM Publicacao p WHERE p.confidencial = true", Publicacao.class)
 //                .getResultList();
 //    }
+
+    public List<Publicacao> pesquisaAvancadaJPQL(
+            Integer ano,
+            String autor,
+            String titulo,
+            String username,
+            String role) {
+
+        boolean isGestor = "Administrador".equalsIgnoreCase(role)
+                || "Responsavel".equalsIgnoreCase(role);
+
+        StringBuilder jpql = new StringBuilder(
+                "SELECT DISTINCT p FROM Publicacao p WHERE 1=1"
+        );
+
+        if (ano != null) {
+            jpql.append(" AND p.dataPublicacao BETWEEN :inicioAno AND :fimAno");
+        }
+
+        if (autor != null && !autor.isBlank()) {
+            jpql.append(" AND EXISTS (SELECT a FROM p.autores a WHERE LOWER(a.username) LIKE :autor)");
+        }
+
+        if (titulo != null && !titulo.isBlank()) {
+            jpql.append(" AND LOWER(p.titulo) LIKE :titulo");
+        }
+
+        // 🔐 CONFIDENCIALIDADE
+        if (!isGestor) {
+            jpql.append(" AND (p.confidencial = false " +
+                    "OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username))");
+        }
+
+        jpql.append(" ORDER BY p.dataPublicacao DESC");
+
+        TypedQuery<Publicacao> query =
+                em.createQuery(jpql.toString(), Publicacao.class);
+
+        // --------------------
+        // SET DOS PARÂMETROS
+        // --------------------
+
+        if (ano != null) {
+            LocalDate inicioAno = LocalDate.of(ano, 1, 1);
+            LocalDate fimAno = LocalDate.of(ano, 12, 31);
+
+            query.setParameter("inicioAno", inicioAno);
+            query.setParameter("fimAno", fimAno);
+        }
+
+        if (autor != null && !autor.isBlank()) {
+            query.setParameter("autor", "%" + autor.toLowerCase() + "%");
+        }
+
+        if (titulo != null && !titulo.isBlank()) {
+            query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
+        }
+
+        // ⚠️ ESTE ERA O PROBLEMA
+        if (!isGestor) {
+            query.setParameter("username", username);
+        }
+
+        return query.getResultList();
+    }
+
 
     // EP18: Alterar Visibilidade
     public void updateVisibility(Long id, boolean confidencial) {
