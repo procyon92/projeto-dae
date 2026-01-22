@@ -42,11 +42,23 @@
             
             <div class="position-absolute top-0 start-50 translate-middle">
               <div class="bg-white p-1 rounded-circle shadow-sm">
-                <div class="bg-light rounded-circle d-flex align-items-center justify-content-center text-primary fw-bold display-4" 
-                     style="width: 100px; height: 100px;">
+                
+                <img 
+                    v-if="user.photo"
+                    :src="photoUrl" 
+                    class="rounded-circle object-fit-cover bg-light"
+                    style="width: 100px; height: 100px;" 
+                    alt="Avatar"
+                    @error="handleImageError"
+                >
+                <div 
+                    v-else
+                    class="bg-light rounded-circle d-flex align-items-center justify-content-center text-primary fw-bold display-4" 
+                    style="width: 100px; height: 100px;"
+                >
                   {{ getInitials(user.name) }}
                 </div>
-              </div>
+                </div>
             </div>
 
             <div class="mt-5 pt-3">
@@ -167,7 +179,7 @@ const config = useRuntimeConfig();
 
 const username = route.params.username;
 const actionLoading = ref(false);
-const logs = ref([]); // Variável para guardar o histórico
+const logs = ref([]); 
 
 // Fetch dos dados do Utilizador
 const { data: user, pending, error, refresh } = await useFetch(`${config.public.apiBase}/utilizadores/${username}`, {
@@ -176,7 +188,14 @@ const { data: user, pending, error, refresh } = await useFetch(`${config.public.
   lazy: true
 });
 
-// Fetch do Histórico (Ao montar o componente)
+// URL da Foto (Reativa)
+const photoUrl = computed(() => {
+    if(!user.value || !user.value.photo) return null;
+    // Cache busting
+    return `${config.public.apiBase}/utilizadores/${username}/foto?v=${user.value.photo}`;
+});
+
+// Fetch do Histórico
 onMounted(async () => {
     try {
         logs.value = await usersStore.fetchUserHistory(username);
@@ -185,7 +204,11 @@ onMounted(async () => {
     }
 });
 
-// Helper para obter iniciais
+// Fallback se a imagem der erro (ex: ficheiro apagado no servidor)
+function handleImageError(e) {
+    e.target.style.display = 'none';
+}
+
 function getInitials(name) {
   if (!name) return "?";
   const parts = name.split(" ");
@@ -204,7 +227,7 @@ async function toggleStatus() {
   actionLoading.value = true;
   try {
     await usersStore.toggleUserStatus(username);
-    refresh(); // Atualiza a UI com os novos dados
+    refresh(); 
   } catch (e) {
     alert("Erro ao alterar estado.");
   } finally {
@@ -220,5 +243,8 @@ async function toggleStatus() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.object-fit-cover {
+  object-fit: cover;
 }
 </style>
