@@ -14,7 +14,6 @@ export const useUsersStore = defineStore("users", {
       const api = config.public.apiBase;
 
       try {
-        // CORREÇÃO: /users -> /utilizadores
         const data = await $fetch(`${api}/utilizadores`, {
           method: "GET",
           headers: {
@@ -72,7 +71,6 @@ export const useUsersStore = defineStore("users", {
           (u) => u.username === userDTO.username
         );
         if (index !== -1) {
-          // Mantemos os campos antigos (como password hash ou id) e sobrepomos os novos
           this.users[index] = { ...this.users[index], ...userDTO };
         }
       } catch (error) {
@@ -97,9 +95,7 @@ export const useUsersStore = defineStore("users", {
         // Atualização Otimista
         const user = this.users.find((u) => u.username === username);
         if (user) {
-          // O backend apenas inverte, por isso invertemos aqui também
-          // Se o backend retornasse o novo estado, seria mais seguro usar o retorno
-          user.active = !user.active; // Assumindo que o DTO tem o campo 'active'
+          user.active = !user.active; 
         }
       } catch (error) {
         console.error("Erro ao alterar estado:", error);
@@ -108,7 +104,6 @@ export const useUsersStore = defineStore("users", {
     },
 
     // 5. REMOVER (DELETE /api/utilizadores/{username})
-    // ATENÇÃO: Precisas de implementar o @DELETE no Backend!
     async deleteUser(username) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
@@ -130,14 +125,33 @@ export const useUsersStore = defineStore("users", {
       }
     },
 
+    // 6. HISTÓRICO DE UTILIZADOR (GET /api/utilizadores/{username}/historico)
+    // --- NOVO MÉTODO PARA O ADMIN CONSULTAR HISTÓRICO ---
+    async fetchUserHistory(username) {
+      const authStore = useAuthStore();
+      const config = useRuntimeConfig();
+      const api = config.public.apiBase;
+
+      try {
+        const logs = await $fetch(`${api}/utilizadores/${username}/historico`, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${authStore.token}`,
+          },
+        });
+        return logs; // Retorna array de ActivityLogDTO
+      } catch (error) {
+        console.error(`Erro ao carregar histórico de ${username}:`, error);
+        throw error;
+      }
+    },
+
     getUserByUsername(username) {
       return this.users.find((u) => u.username === username);
     },
   },
 
   getters: {
-    // Nota: O campo na entidade Java chama-se 'active'. 
-    // Garante que o UserDTO.java tem: boolean active;
     activeUsers: (state) => state.users.filter((u) => u.active),
   },
 });

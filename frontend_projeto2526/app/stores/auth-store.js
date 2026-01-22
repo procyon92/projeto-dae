@@ -10,7 +10,7 @@ export const useAuthStore = defineStore("auth", {
     isAuthenticated: (state) => !!state.token,
     isAdmin: (state) => state.user?.role === "Administrador",
     isColaborador: (state) => state.user?.role === "Colaborador",
-    isResponsavel: (state) => state.user?.role === "Responsavel", 
+    isResponsavel: (state) => state.user?.role === "Responsavel",
   },
 
   actions: {
@@ -25,14 +25,14 @@ export const useAuthStore = defineStore("auth", {
           body: { username, password },
         });
 
-        this.token = response.token || response; 
+        this.token = response.token || response;
 
         if (this.token) {
           localStorage.setItem("token", this.token);
         }
 
         await this.fetchCurrentUser();
-        
+
       } catch (error) {
         throw error;
       }
@@ -50,9 +50,9 @@ export const useAuthStore = defineStore("auth", {
             Authorization: `Bearer ${this.token}`,
           },
         });
-        
+
         this.user = userProfile;
-        
+
       } catch (error) {
         this.logout();
       }
@@ -75,7 +75,7 @@ export const useAuthStore = defineStore("auth", {
         });
 
         this.user = { ...this.user, ...profileData };
-        
+
       } catch (error) {
         throw error;
       }
@@ -94,7 +94,7 @@ export const useAuthStore = defineStore("auth", {
           },
           body: passwordData,
         });
-        
+
       } catch (error) {
         throw error;
       }
@@ -105,13 +105,13 @@ export const useAuthStore = defineStore("auth", {
     async forgotPassword(email) {
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
-      
+
       try {
         // Endpoint Público: Não leva Authorization header
         await $fetch(`${api}/auth/forgot-password`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: { email } // EmailDTO
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: { email } // EmailDTO
         });
       } catch (error) {
         throw error;
@@ -119,19 +119,19 @@ export const useAuthStore = defineStore("auth", {
     },
 
     async resetPassword(resetData) {
-        const config = useRuntimeConfig();
-        const api = config.public.apiBase;
+      const config = useRuntimeConfig();
+      const api = config.public.apiBase;
 
-        try {
-            // Endpoint Público: token vai no body
-            await $fetch(`${api}/auth/reset-password`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: resetData // ResetPasswordDTO { token, newPassword, confirmationPassword }
-            });
-        } catch (error) {
-            throw error;
-        }
+      try {
+        // Endpoint Público: token vai no body
+        await $fetch(`${api}/auth/reset-password`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: resetData // ResetPasswordDTO { token, newPassword, confirmationPassword }
+        });
+      } catch (error) {
+        throw error;
+      }
     },
 
     // ------------------------------------------------
@@ -141,17 +141,36 @@ export const useAuthStore = defineStore("auth", {
       this.user = null;
       localStorage.removeItem("token");
       // Correção: A rota correta baseada na estrutura de pastas é /auth/login
-      navigateTo("/auth/login"); 
+      navigateTo("/auth/login");
     },
 
     checkAuth() {
-        if (import.meta.client) {
-            const storedToken = localStorage.getItem("token");
-            if (storedToken) {
-                this.token = storedToken;
-                this.fetchCurrentUser();
-            }
+      if (import.meta.client) {
+        const storedToken = localStorage.getItem("token");
+        if (storedToken) {
+          this.token = storedToken;
+          this.fetchCurrentUser();
         }
+      }
     }
   },
+
+  // --- NOVO: HISTÓRICO DE ATIVIDADE ---
+  async fetchMyHistory() {
+    const config = useRuntimeConfig();
+    const api = config.public.apiBase;
+
+    if (!this.token) return [];
+
+    try {
+      const logs = await $fetch(`${api}/utilizadores/me/historico`, {
+        headers: {
+          Authorization: `Bearer ${this.token}`,
+        },
+      });
+      return logs; // Retorna o array de ActivityLogDTO
+    } catch (error) {
+      throw error;
+    }
+  }
 });
