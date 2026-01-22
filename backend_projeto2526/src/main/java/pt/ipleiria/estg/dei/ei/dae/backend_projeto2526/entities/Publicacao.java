@@ -211,6 +211,28 @@ public class Publicacao implements Serializable {
         return dto;
     }
 
+    public void addAutor(User autor) {
+        if (autor != null && !this.autores.contains(autor)) {
+            this.autores.add(autor);
+
+            // NOTA: Se a relação for bidirecional (se o User tiver uma lista de publicações),
+            // deves descomentar a linha abaixo para manter os dois lados sincronizados:
+            // autor.getPublicacoes().add(this);
+        }
+    }
+
+    /**
+     * Remove um autor da lista.
+     */
+    public void removeAutor(User autor) {
+        if (autor != null) {
+            this.autores.remove(autor);
+
+            // NOTA: Se a relação for bidirecional:
+            // autor.getPublicacoes().remove(this);
+        }
+    }
+
     public List<Documento> getDocumentos() { return documentos; }
 
     public void setDocumentos(List<Documento> documentos) { this.documentos = documentos; }

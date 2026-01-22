@@ -3,6 +3,7 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
@@ -195,5 +196,42 @@ public class PublicacaoService {
                 .collect(Collectors.toList());
 
         return Response.ok(dtos).build();
+    }
+
+    // ADICIONAR AUTOR
+    @POST
+    @Path("{id}/autores/{username}")
+    @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
+    public Response adicionarAutor(@PathParam("id") Long id, @PathParam("username") String username) {
+        try {
+            // Se quiseres validar permissões aqui (só admins ou autores atuais podem adicionar novos), podes adicionar lógica extra.
+
+            publicacaoBean.associarAutor(id, username);
+            return Response.ok().build();
+
+        } catch (EntityNotFoundException e) {
+            return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.CONFLICT).entity(e.getMessage()).build();
+        } catch (Exception e) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+        }
+    }
+
+    // REMOVER AUTOR
+    @DELETE
+    @Path("{id}/autores/{username}")
+    @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
+    public Response removerAutor(@PathParam("id") Long id, @PathParam("username") String username) {
+        try {
+            publicacaoBean.desassociarAutor(id, username);
+            return Response.ok().build();
+        } catch (EntityNotFoundException e) {
+            return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
+        } catch (IllegalStateException e) { // Para o caso de ser o último autor
+            return Response.status(Response.Status.BAD_REQUEST).entity(e.getMessage()).build();
+        } catch (Exception e) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+        }
     }
 }

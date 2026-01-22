@@ -3,8 +3,8 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
 import jakarta.annotation.Resource;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
+import jakarta.inject.Inject;
 import jakarta.persistence.*;
-import jakarta.persistence.criteria.*;
 import org.hibernate.Hibernate;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
@@ -13,7 +13,6 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 
 @Stateless
@@ -25,12 +24,15 @@ public class PublicacaoBean {
     @Resource
     private SessionContext sessionContext;
 
+    // --- INJEÇÃO DO BEAN DE HISTÓRICO ---
+    @Inject
+    private ActivityLogBean activityLogBean;
+
     // Criar uma nova publicação
     // EP13: Criar uma nova publicação com associação automática do autor
     public void create(String titulo, String dataStr, TipoPublicacao tipo, String resumo, List<String> palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
 
         // 1. Converter a String para LocalDate
-        // Assume o formato ISO (yyyy-MM-dd), ex: "2024-01-16"
         LocalDate data = LocalDate.parse(dataStr);
 
         // 2. Validação manual programática
@@ -38,22 +40,38 @@ public class PublicacaoBean {
             throw new IllegalArgumentException("A data da publicação não pode ser futura.");
         }
 
-        // 3. Criar a instância (Passas a 'data' já convertida para o construtor)
+        // 3. Criar a instância
         Publicacao publicacao = new Publicacao(titulo, data, tipo, resumo, palavrasChave, confidencial, areaCientifica);
 
-        // 3. REGRA CRÍTICA: Associar o criador como autor para não violar o @NotEmpty
-        User autor = em.find(pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User.class, usernameLogado);
+        // 4. REGRA CRÍTICA: Associar o criador como autor
+        User autor = em.find(User.class, usernameLogado);
         if (autor == null) {
             throw new EntityNotFoundException("Utilizador não encontrado para associar como autor.");
         }
         publicacao.getAutores().add(autor);
 
         em.persist(publicacao);
+
+        // --- HISTÓRICO: REGISTAR UPLOAD ---
+        // Passamos 'publicacao' como 4º argumento para ligar o log ao documento
+        activityLogBean.create(autor, "UPLOAD", "Submeteu a publicação: " + titulo, publicacao);
     }
 
     // Procurar por ID
-    public Publicacao find(Long id) {
-        return em.find(Publicacao.class, id);
+    public Publicacao find(long id) {
+        Publicacao publicacao = em.find(Publicacao.class, id);
+
+        if (publicacao != null) {
+            // 👇 O TRUQUE DO LAZY LOADING 👇
+            // Ao chamarmos .size(), obrigamos a base de dados a carregar os registos
+            // enquanto a transação ainda está aberta.
+            //publicacao.getDocumentos().size();
+
+            // Alternativa se preferires ser explícito (requer import org.hibernate.Hibernate):
+            Hibernate.initialize(publicacao.getDocumentos());
+        }
+
+        return publicacao;
     }
 
     public void delete(Long id, String usernameLogado, String roleLogado) throws SecurityException {
@@ -76,28 +94,43 @@ public class PublicacaoBean {
             throw new SecurityException("Não tem permissões para remover esta publicação.");
         }
 
-        // 4. Limpeza de relações para evitar erro 500 de integridade (Ficha 4)
+        // --- PREPARAÇÃO DO LOG (Antes de apagar) ---
+        // Guardamos o título para que fique no histórico, já que o objeto vai desaparecer
+        String tituloPublicacao = publicacao.getTitulo();
+        
+        // Precisamos do objeto User de quem está a apagar (para o log)
+        User userQueApagou = em.find(User.class, usernameLogado);
+
+        // 4. Limpeza de relações para evitar erro 500 de integridade
         publicacao.getTags().clear();
 
         em.remove(publicacao);
+        
+        // --- HISTÓRICO: REGISTAR REMOÇÃO ---
+        if (userQueApagou != null) {
+            // Usamos o método create SEM o objeto Publicacao (porque ele deixou de existir)
+            // Mas incluímos o título na descrição para sabermos o que foi apagado.
+            activityLogBean.create(
+                userQueApagou, 
+                "REMOCAO", 
+                "Apagou a publicação: " + tituloPublicacao, 
+                null // Passamos null explicitamente porque a FK não pode existir
+            );
+        }
     }
 
     // EP14: Listar Publicações Ativas/Públicas com Paginação
     public List<Publicacao> getAll(int page, int size, String username, String role) {
-        // Em vez de sessionContext, comparamos a String que vem do Service
-        // Usamos equalsIgnoreCase para evitar problemas de maiúsculas/minúsculas
         boolean hasFullAccess = "Administrador".equalsIgnoreCase(role) ||
                 "Responsavel".equalsIgnoreCase(role);
 
         TypedQuery<Publicacao> query;
 
         if (hasFullAccess) {
-            // Vê tudo
             query = em.createQuery(
                     "SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores ORDER BY p.dataPublicacao DESC",
                     Publicacao.class);
         } else {
-            // Vê públicas + as suas
             query = em.createQuery(
                     "SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores " +
                             "WHERE p.confidencial = false OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username) " +
@@ -114,10 +147,10 @@ public class PublicacaoBean {
     public Publicacao findWithDetails(long id) {
         var publicacao = em.find(Publicacao.class, id);
         if (publicacao != null) {
-            // Força o carregamento das coleções LAZY antes de fechar a transação
             Hibernate.initialize(publicacao.getAutores());
             Hibernate.initialize(publicacao.getTags());
             Hibernate.initialize(publicacao.getComentarios());
+            Hibernate.initialize(publicacao.getDocumentos());
         }
         return publicacao;
     }
@@ -126,11 +159,19 @@ public class PublicacaoBean {
     public List<Publicacao> getPublicacoesByAutor(String username) {
         return em.createQuery(
                         "SELECT DISTINCT p FROM Publicacao p " +
-                                "LEFT JOIN FETCH p.comentarios " + // <--- O SEGREDO ESTÁ AQUI
+                                "LEFT JOIN FETCH p.comentarios " +
                                 "JOIN p.autores a WHERE a.username = :username",
                         Publicacao.class)
                 .setParameter("username", username)
                 .getResultList();
+    }
+
+    // EP18: Alterar Visibilidade
+    public void updateVisibility(Long id, boolean confidencial) {
+        Publicacao p = em.find(Publicacao.class, id);
+        if (p != null) {
+            p.setConfidencial(confidencial);
+        }
     }
 
     // EP19: Consultar Publicações Confidenciais (Apenas para Responsáveis)
@@ -198,13 +239,50 @@ public class PublicacaoBean {
         return query.getResultList();
     }
 
-
-    // EP18: Alterar Visibilidade
-    public void updateVisibility(Long id, boolean confidencial) {
-        Publicacao p = em.find(Publicacao.class, id);
-        if (p != null) {
-            p.setConfidencial(confidencial);
+    // Método para ADICIONAR autor
+    public void associarAutor(Long idPublicacao, String usernameAutor) {
+        // 1. Buscar a Publicação
+        Publicacao p = em.find(Publicacao.class, idPublicacao);
+        if (p == null) {
+            throw new EntityNotFoundException("Publicação não encontrada.");
         }
+
+        // 2. Buscar o Utilizador
+        User u = em.find(User.class, usernameAutor);
+        if (u == null) {
+            throw new EntityNotFoundException("Utilizador com username '" + usernameAutor + "' não encontrado.");
+        }
+
+        // 3. Verificar se já existe
+        if (p.getAutores().contains(u)) {
+            throw new IllegalArgumentException("O utilizador '" + usernameAutor + "' já é autor desta publicação.");
+        }
+
+        // 4. Adicionar (Usa o método que criámos na Entidade)
+        p.addAutor(u);
+
+        // (Opcional) Log de atividade
+        // activityLogBean.create(u, "ASSOCIACAO", "Foi adicionado à publicação: " + p.getTitulo(), p);
+    }
+
+    // Método para REMOVER autor
+    public void desassociarAutor(Long idPublicacao, String usernameAutor) {
+        Publicacao p = em.find(Publicacao.class, idPublicacao);
+        if (p == null) throw new EntityNotFoundException("Publicação não encontrada.");
+
+        User u = em.find(User.class, usernameAutor);
+        if (u == null) throw new EntityNotFoundException("Utilizador não encontrado.");
+
+        if (!p.getAutores().contains(u)) {
+            throw new IllegalArgumentException("Este utilizador não é autor desta publicação.");
+        }
+
+        // Regra de Negócio: Não deixar remover o último autor (opcional)
+        if (p.getAutores().size() <= 1) {
+            throw new IllegalStateException("A publicação tem de ter pelo menos um autor.");
+        }
+
+        p.removeAutor(u);
     }
 
     public void update(Long id, PublicacaoDetailDTO pDTO, String usernameLogado, String roleLogado)
@@ -215,17 +293,14 @@ public class PublicacaoBean {
             throw new EntityNotFoundException("Publicação com ID " + id + " não encontrada.");
         }
 
-        // --- NOVA LÓGICA DE SEGURANÇA SEM SESSIONCONTEXT ---
-
-        // 1. Verificar se é autor
+        // --- SEGURANÇA ---
         boolean isAutor = p.getAutores().stream()
                 .anyMatch(a -> a.getUsername().equals(usernameLogado));
 
-        // 2. Verificar se é administrador ou responsável (usando a String que vem do Service)
+        // No PublicacaoBean, protege a comparação:
         boolean isGestor = "Administrador".equalsIgnoreCase(roleLogado) ||
                 "Responsavel".equalsIgnoreCase(roleLogado);
 
-        // 3. Se não for nem autor nem gestor, bloqueia
         if (!isAutor && !isGestor) {
             throw new SecurityException("Não tem permissão para editar esta publicação.");
         }
@@ -242,7 +317,6 @@ public class PublicacaoBean {
         p.setConfidencial(pDTO.isConfidencial());
         p.setTipo(pDTO.getTipo());
 
-        // Atualização das Tags (conforme já tinhas)
         if (pDTO.getTags() != null) {
             p.getTags().clear();
             for (String tagName : pDTO.getTags()) {
@@ -252,12 +326,19 @@ public class PublicacaoBean {
                             .getSingleResult();
                     p.getTags().add(t);
                 } catch (NoResultException e) {
-                    // Ignora ou cria a tag se necessário
+                    // Ignora
                 }
             }
         }
 
         em.merge(p);
         em.flush();
+
+        // --- HISTÓRICO: REGISTAR EDIÇÃO ---
+        User editor = em.find(User.class, usernameLogado);
+        if (editor != null) {
+            // Passamos 'p' como 4º argumento para ligar o log a esta publicação
+            activityLogBean.create(editor, "EDICAO", "Editou a publicação: " + p.getTitulo(), p);
+        }
     }
 }
