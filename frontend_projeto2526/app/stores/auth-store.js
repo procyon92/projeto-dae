@@ -54,7 +54,12 @@ export const useAuthStore = defineStore("auth", {
         this.user = userProfile;
 
       } catch (error) {
-        this.logout();
+        if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+             console.warn("Sessão inválida ou conta desativada. A fazer logout...");
+             this.logout();
+        } else {
+             console.error("Erro ao carregar perfil (possível erro de rede):", error);
+        }
       }
     },
 
