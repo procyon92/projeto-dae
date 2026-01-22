@@ -190,7 +190,6 @@ public class PublicacaoService {
 
         List<Publicacao> resultados = publicacaoBean.pesquisaAvancadaJPQL(ano, autor, titulo, username, role);
 
-        // Converte para DTO para JSON amigável
         List<PublicacaoDTO> dtos = resultados.stream()
                 .map(Publicacao::toDTO)
                 .collect(Collectors.toList());

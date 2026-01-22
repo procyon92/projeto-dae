@@ -165,7 +165,6 @@ public class PublicacaoBean {
             jpql.append(" AND LOWER(p.titulo) LIKE :titulo");
         }
 
-        // 🔐 CONFIDENCIALIDADE
         if (!isGestor) {
             jpql.append(" AND (p.confidencial = false " +
                     "OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username))");
@@ -175,10 +174,6 @@ public class PublicacaoBean {
 
         TypedQuery<Publicacao> query =
                 em.createQuery(jpql.toString(), Publicacao.class);
-
-        // --------------------
-        // SET DOS PARÂMETROS
-        // --------------------
 
         if (ano != null) {
             LocalDate inicioAno = LocalDate.of(ano, 1, 1);
@@ -196,7 +191,6 @@ public class PublicacaoBean {
             query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
         }
 
-        // ⚠️ ESTE ERA O PROBLEMA
         if (!isGestor) {
             query.setParameter("username", username);
         }
