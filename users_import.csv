@@ -1,0 +1,11 @@
+username;password;name;email;role
+tiago.sousa;123;Tiago Sousa;tiago.sousa@academics.pt;Colaborador
+ana.pereira;123;Ana Pereira;ana.pereira@academics.pt;Responsavel
+bruno.lopes;123;Bruno Lopes;bruno.lopes@academics.pt;Colaborador
+catarina.mendes;123;Catarina Mendes;catarina.mendes@academics.pt;Administrador
+diogo.ribeiro;123;Diogo Ribeiro;diogo.ribeiro@academics.pt;Colaborador
+elena.costa;123;Elena Costa;elena.costa@academics.pt;Responsavel
+filipe.alves;123;Filipe Alves;filipe.alves@academics.pt;Colaborador
+joao;123;João Teste Duplicado;joao.duplicado@academics.pt;Colaborador
+gisela.nunes;123;Gisela Nunes;gisela.nunes@academics.pt;Responsavel
+hugo.martins;123;Hugo Martins;hugo.martins@academics.pt;Colaborador
