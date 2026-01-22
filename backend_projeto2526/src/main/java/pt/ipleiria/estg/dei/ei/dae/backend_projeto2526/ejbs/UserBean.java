@@ -6,6 +6,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceContext;
+import org.hibernate.Hibernate;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Administrador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Colaborador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Responsavel;
@@ -13,13 +14,17 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Hasher;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserImportDTO;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -107,6 +112,47 @@ public class UserBean {
         user.setName(name);
         user.setEmail(email);
     }
+
+    // -------------------------------------------------------------
+    // --- [NOVO] ALTERAÇÃO DE ROLE (Native Query Hack) ---
+    // -------------------------------------------------------------
+    public void changeRole(String username, String newRole) throws MyEntityNotFoundException {
+        // 1. Verificar se user existe
+        User user = findOrFail(username);
+
+        // 2. Verificar qual a role atual
+        String currentRole = Hibernate.getClass(user).getSimpleName();
+        
+        if (currentRole.equals(newRole)) {
+            return; // Nada a fazer
+        }
+
+        // 3. Validar se a nova role é válida
+        if (getClassFromRole(newRole) == null) {
+            throw new IllegalArgumentException("Role inválida: " + newRole);
+        }
+
+        // 4. QUERY NATIVA
+        // Nota: 'users' é o nome da tabela (definido em @Table)
+        // Nota: 'user_type' é o nome da coluna discriminadora (definido em @DiscriminatorColumn)
+        int rowsUpdated = em.createNativeQuery("UPDATE users SET user_type = :newRole WHERE username = :username")
+                .setParameter("newRole", newRole)
+                .setParameter("username", username)
+                .executeUpdate();
+
+        if (rowsUpdated == 0) {
+            throw new MyEntityNotFoundException("Erro ao atualizar a role: user não encontrado na BD.");
+        }
+
+        // 5. CRÍTICO: Limpar a cache do Hibernate
+        // Como alterámos a BD "por trás" do Hibernate, temos de o forçar
+        // a esquecer os dados antigos que tem em memória.
+        em.flush(); // Garante que SQL pendente é executado
+        em.clear(); // Limpa o Persistence Context
+        
+        logger.info("Role do utilizador " + username + " alterada de " + currentRole + " para " + newRole);
+    }
+    // -------------------------------------------------------------
 
     public void updatePassword(String username, String oldPassword, String newPassword)
             throws MyEntityNotFoundException {
@@ -251,6 +297,67 @@ public class UserBean {
         return file.exists() ? file : null;
     }
 
+    // --- IMPORTAÇÃO CSV (NOVO) ---
+    
+    public UserImportDTO importUsers(InputStream inputStream) {
+        UserImportDTO result = new UserImportDTO();
+        result.setSuccessCount(0);
+        result.setTotalProcessed(0);
+        
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
+            String line;
+            
+            // Ler a primeira linha (cabeçalho) para a descartar
+            // username;password;name;email;role
+            br.readLine(); 
+
+            while ((line = br.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty()) {
+                    continue; // Ignorar linhas em branco
+                }
+                
+                result.setTotalProcessed(result.getTotalProcessed() + 1);
+                
+                String[] parts = line.split(";");
+                
+                // Validação básica de colunas
+                if (parts.length < 5) {
+                    result.addErrorMessage("Linha " + (result.getTotalProcessed() + 1) + ": Formato inválido (colunas em falta).");
+                    continue;
+                }
+
+                String username = parts[0].trim();
+                String password = parts[1].trim();
+                String name = parts[2].trim();
+                String email = parts[3].trim();
+                String role = parts[4].trim();
+
+                try {
+                    // Reutilizamos a lógica de negócio robusta do create
+                    // Nota: O create já verifica se o user existe antes de fazer persist, 
+                    // por isso é seguro chamar dentro do loop sem partir a transação.
+                    this.create(username, password, name, email, role);
+                    
+                    result.setSuccessCount(result.getSuccessCount() + 1);
+                    
+                } catch (MyEntityExistsException e) {
+                    result.addErrorMessage("Linha " + (result.getTotalProcessed() + 1) + ": Utilizador já existe (" + username + ").");
+                } catch (IllegalArgumentException e) {
+                    result.addErrorMessage("Linha " + (result.getTotalProcessed() + 1) + ": Dados inválidos para " + username + " (" + e.getMessage() + ").");
+                } catch (Exception e) {
+                    result.addErrorMessage("Linha " + (result.getTotalProcessed() + 1) + ": Erro inesperado ao criar " + username + ".");
+                    logger.severe("Erro na importação CSV para " + username + ": " + e.getMessage());
+                }
+            }
+        } catch (IOException e) {
+            logger.severe("Erro IO ao ler ficheiro CSV: " + e.getMessage());
+            result.addErrorMessage("Erro fatal ao ler o ficheiro.");
+        }
+        
+        return result;
+    }
+
     // ------------------------------------------------
 
     // --- Auxiliares e Auth ---
@@ -300,4 +407,4 @@ public class UserBean {
             return false;
         }
     }
-}   
+}

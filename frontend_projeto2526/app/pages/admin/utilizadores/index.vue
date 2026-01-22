@@ -1,6 +1,5 @@
 <template>
   <div class="container mt-5 mb-5">
-    
     <transition name="fade">
       <div
         v-if="message"
@@ -8,7 +7,10 @@
         role="alert"
       >
         <div class="d-flex align-items-center">
-          <i v-if="messageType === 'success'" class="bi bi-check-circle-fill me-2 fs-5"></i>
+          <i
+            v-if="messageType === 'success'"
+            class="bi bi-check-circle-fill me-2 fs-5"
+          ></i>
           <i v-else class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
           <div><strong>Atenção:</strong> {{ message }}</div>
         </div>
@@ -17,28 +19,42 @@
     </transition>
 
     <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
-      
       <div class="card-header bg-primary bg-gradient text-white py-3">
         <div class="d-flex justify-content-between align-items-center">
-          
           <div class="d-flex align-items-center gap-2">
-            <div class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+            <div
+              class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center"
+              style="width: 40px; height: 40px"
+            >
               <i class="bi bi-people-fill fs-5"></i>
             </div>
             <div>
               <h5 class="mb-0 fw-bold">Utilizadores</h5>
-              <small class="text-white-50">Gestão de acessos e permissões</small>
+              <small class="text-white-50"
+                >Gestão de acessos e permissões</small
+              >
             </div>
           </div>
 
-          <nuxt-link to="/admin/utilizadores/criar" class="btn btn-light text-primary fw-bold shadow-sm rounded-pill px-4">
-            <i class="bi bi-person-plus-fill me-2"></i>Novo
-          </nuxt-link>
+          <div>
+            <nuxt-link
+              to="/admin/utilizadores/importar"
+              class="btn btn-outline-light fw-bold shadow-sm rounded-pill px-4 me-2"
+            >
+              <i class="bi bi-file-earmark-arrow-up me-2"></i>Importar CSV
+            </nuxt-link>
+
+            <nuxt-link
+              to="/admin/utilizadores/criar"
+              class="btn btn-light text-primary fw-bold shadow-sm rounded-pill px-4"
+            >
+              <i class="bi bi-person-plus-fill me-2"></i>Novo
+            </nuxt-link>
+          </div>
         </div>
       </div>
 
       <div class="card-body p-0">
-        
         <div v-if="loading" class="text-center py-5">
           <div class="spinner-border text-primary mb-3" role="status"></div>
           <p class="text-muted">A carregar lista de utilizadores...</p>
@@ -53,7 +69,8 @@
           <table class="table table-hover align-middle mb-0">
             <thead class="bg-light text-muted small text-uppercase">
               <tr>
-                <th class="ps-4" style="width: 60px;">#</th> <th>Identificação</th>
+                <th class="ps-4" style="width: 60px">#</th>
+                <th>Identificação</th>
                 <th>Contacto</th>
                 <th>Papel</th>
                 <th>Estado</th>
@@ -62,17 +79,16 @@
             </thead>
             <tbody class="border-top-0">
               <tr v-for="user in usersStore.users" :key="user.username">
-                
                 <td class="ps-4">
-                  <img 
+                  <img
                     v-if="user.photo"
                     :src="usersStore.getUserPhotoUrl(user.username)"
                     class="rounded-circle object-fit-cover border"
-                    style="width: 35px; height: 35px;"
+                    style="width: 35px; height: 35px"
                     alt="Avatar"
-                    @error="(e) => e.target.style.display = 'none'" 
-                  >
-                  <div 
+                    @error="(e) => (e.target.style.display = 'none')"
+                  />
+                  <div
                     v-else
                     class="avatar-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center rounded-circle"
                   >
@@ -96,16 +112,25 @@
                 </td>
 
                 <td>
-                  <div v-if="user.active" class="d-flex align-items-center text-success small fw-bold">
+                  <div
+                    v-if="user.active"
+                    class="d-flex align-items-center text-success small fw-bold"
+                  >
                     <i class="bi bi-check-circle-fill me-1"></i> Ativo
                   </div>
-                  <div v-else class="d-flex align-items-center text-danger small fw-bold">
+                  <div
+                    v-else
+                    class="d-flex align-items-center text-danger small fw-bold"
+                  >
                     <i class="bi bi-ban me-1"></i> Suspenso
                   </div>
                 </td>
 
                 <td class="text-end pe-4">
-                  <div class="btn-group">
+                  <div 
+                    v-if="user.username !== authStore.user?.username" 
+                    class="btn-group"
+                  >
                     <nuxt-link
                       :to="`/admin/utilizadores/${user.username}`"
                       class="btn btn-sm btn-outline-secondary border-0"
@@ -125,12 +150,22 @@
                     <button
                       @click="toggleStatus(user)"
                       class="btn btn-sm border-0"
-                      :class="user.active ? 'btn-outline-warning' : 'btn-outline-success'"
+                      :class="
+                        user.active
+                          ? 'btn-outline-warning'
+                          : 'btn-outline-success'
+                      "
                       :title="user.active ? 'Suspender' : 'Ativar'"
                     >
-                      <i :class="user.active ? 'bi bi-pause-circle' : 'bi bi-play-circle'"></i>
+                      <i
+                        :class="
+                          user.active
+                            ? 'bi bi-pause-circle'
+                            : 'bi bi-play-circle'
+                        "
+                      ></i>
                     </button>
-                    
+
                     <button
                       @click="deleteUser(user)"
                       class="btn btn-sm btn-outline-danger border-0"
@@ -139,17 +174,27 @@
                       <i class="bi bi-trash"></i>
                     </button>
                   </div>
+                  
+                  <span 
+                    v-else 
+                    class="badge bg-light text-secondary border rounded-pill px-3 py-2"
+                    title="Este é o seu utilizador atual"
+                  >
+                    <i class="bi bi-person-circle me-1"></i> Você
+                  </span>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
-      
-      <div class="card-footer bg-light border-top text-end py-2">
-        <small class="text-muted">Total: <strong>{{ usersStore.users.length }}</strong> utilizadores</small>
-      </div>
 
+      <div class="card-footer bg-light border-top text-end py-2">
+        <small class="text-muted"
+          >Total:
+          <strong>{{ usersStore.users.length }}</strong> utilizadores</small
+        >
+      </div>
     </div>
   </div>
 </template>
@@ -162,7 +207,7 @@ definePageMeta({
   middleware: "auth",
 });
 
-useHead({ title: 'Gestão de Utilizadores' });
+useHead({ title: "Gestão de Utilizadores" });
 
 const usersStore = useUsersStore();
 const authStore = useAuthStore();
@@ -181,8 +226,7 @@ onMounted(async () => {
   }
 
   try {
-    // Carrega a lista. Graças ao nosso DTO atualizado, 
-    // cada user já traz o campo 'photo' se existir.
+    // Carrega a lista.
     await usersStore.fetchUsers();
   } catch (e) {
     console.error(e);
@@ -195,18 +239,18 @@ onMounted(async () => {
 
 // Helper para Iniciais
 function getInitials(name) {
-    if (!name) return "?";
-    const parts = name.split(" ");
-    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-    return parts[0].charAt(0).toUpperCase(); // Apenas a primeira letra na tabela para poupar espaço
+  if (!name) return "?";
+  const parts = name.split(" ");
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return parts[0].charAt(0).toUpperCase(); 
 }
 
 // Estilização das Roles
 function getRoleBadgeClass(role) {
-  const r = role ? role.toLowerCase() : '';
-  if (r.includes('admin')) return "badge rounded-pill bg-primary bg-gradient";
-  if (r.includes('respons')) return "badge rounded-pill bg-warning text-dark"; 
-  return "badge rounded-pill bg-secondary"; 
+  const r = role ? role.toLowerCase() : "";
+  if (r.includes("admin")) return "badge rounded-pill bg-primary bg-gradient";
+  if (r.includes("respons")) return "badge rounded-pill bg-warning text-dark";
+  return "badge rounded-pill bg-secondary";
 }
 
 async function toggleStatus(user) {
@@ -219,7 +263,11 @@ async function toggleStatus(user) {
 }
 
 async function deleteUser(user) {
-  if (!confirm(`Atenção: Vai remover o utilizador "${user.name}".\n\nDeseja continuar?`)) {
+  if (
+    !confirm(
+      `Atenção: Vai remover o utilizador "${user.name}".\n\nDeseja continuar?`,
+    )
+  ) {
     return;
   }
 

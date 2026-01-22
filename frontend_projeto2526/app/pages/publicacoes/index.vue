@@ -2,11 +2,7 @@
   <div class="container mt-5 mb-5">
 
     <transition name="fade">
-      <div
-          v-if="message"
-          :class="`alert alert-${messageType} alert-dismissible fade show shadow-sm mb-4`"
-          role="alert"
-      >
+      <div v-if="message" :class="`alert alert-${messageType} alert-dismissible fade show shadow-sm mb-4`" role="alert">
         <div class="d-flex align-items-center">
           <i v-if="messageType === 'success'" class="bi bi-check-circle-fill me-2 fs-5"></i>
           <i v-else class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
@@ -22,7 +18,8 @@
         <div class="d-flex justify-content-between align-items-center">
 
           <div class="d-flex align-items-center gap-2">
-            <div class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+            <div class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center"
+              style="width: 40px; height: 40px;">
               <i class="bi bi-journal-bookmark-fill fs-5"></i>
             </div>
             <div>
@@ -39,6 +36,36 @@
 
       <div class="card-body p-0">
 
+        <div class="p-4 border-bottom bg-light">
+          <div class="row g-3">
+
+            <div class="col-md-3">
+              <input v-model="filtros.titulo" type="text" class="form-control" placeholder="Título" />
+            </div>
+
+            <div class="col-md-3">
+              <input v-model="filtros.autor" type="text" class="form-control" placeholder="Autor" />
+            </div>
+
+            <div class="col-md-2">
+              <input v-model.number="filtros.ano" type="number" class="form-control" placeholder="Ano" />
+            </div>
+
+            <div class="col-md-2">
+              <button @click="pesquisar" class="btn btn-primary w-100">
+                <i class="bi bi-search me-1"></i>Pesquisar
+              </button>
+            </div>
+
+            <div class="col-md-2">
+              <button @click="limparFiltros" class="btn btn-outline-secondary w-100">
+                Limpar
+              </button>
+            </div>
+
+          </div>
+        </div>
+
         <div v-if="loading" class="text-center py-5">
           <div class="spinner-border text-primary mb-3" role="status"></div>
           <p class="text-muted">A carregar catálogo de publicações...</p>
@@ -52,89 +79,83 @@
         <div v-else class="table-responsive">
           <table class="table table-hover align-middle mb-0">
             <thead class="bg-light text-muted small text-uppercase">
-            <tr>
-              <th class="ps-4" style="width: 50px;">#</th>
-              <th>Título & Área</th>
-              <th>Tipo</th>
-              <th>Visibilidade</th>
-              <th>Autores</th>
-              <th class="text-end pe-4">Ações</th>
-            </tr>
+              <tr>
+                <th class="ps-4" style="width: 50px;">#</th>
+                <th>Título & Área</th>
+                <th>Tipo</th>
+                <th>Visibilidade</th>
+                <th>Autores</th>
+                <th class="text-end pe-4">Ações</th>
+              </tr>
             </thead>
             <tbody class="border-top-0">
-            <tr v-for="pub in publicacoes" :key="pub.id">
+              <tr v-for="pub in publicacoes" :key="pub.id">
 
-              <td class="ps-4">
-                <div class="avatar-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center rounded-circle">
-                  {{ pub.id }}
-                </div>
-              </td>
+                <td class="ps-4">
+                  <div
+                    class="avatar-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center rounded-circle">
+                    {{ pub.id }}
+                  </div>
+                </td>
 
-              <td>
-                <div class="fw-bold text-dark">{{ pub.titulo }}</div>
-                <small class="text-muted"><i class="bi bi-microscope me-1"></i>{{ pub.areaCientifica }}</small>
-              </td>
+                <td>
+                  <div class="fw-bold text-dark">{{ pub.titulo }}</div>
+                  <small class="text-muted"><i class="bi bi-microscope me-1"></i>{{ pub.areaCientifica }}</small>
+                </td>
 
-              <td>
+                <td>
                   <span class="badge bg-light text-dark border fw-normal">
                     {{ pub.tipo }}
                   </span>
-              </td>
+                </td>
 
-              <td>
-                  <span v-if="!pub.confidencial" class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25">
+                <td>
+                  <span v-if="!pub.confidencial"
+                    class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25">
                     <i class="bi bi-unlock-fill me-1"></i>Pública
                   </span>
-                <span v-else class="badge rounded-pill bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25">
+                  <span v-else
+                    class="badge rounded-pill bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25">
                     <i class="bi bi-lock-fill me-1"></i>Confidencial
                   </span>
-              </td>
+                </td>
 
-              <td>
-                <div class="d-flex -space-x-2">
-                  <div v-for="autor in pub.autores?.slice(0, 3)" :key="autor"
-                       class="avatar-circle-sm bg-info bg-opacity-25 text-info-emphasis border border-white d-flex align-items-center justify-content-center rounded-circle fw-bold"
-                       style="width: 30px; height: 30px; font-size: 0.7rem; margin-left: -8px;"
-                       :title="autor">
-                    {{ autor.charAt(0).toUpperCase() }}
+                <td>
+                  <div class="d-flex -space-x-2">
+                    <div v-for="autor in pub.autores?.slice(0, 3)" :key="autor"
+                      class="avatar-circle-sm bg-info bg-opacity-25 text-info-emphasis border border-white d-flex align-items-center justify-content-center rounded-circle fw-bold"
+                      style="width: 30px; height: 30px; font-size: 0.7rem; margin-left: -8px;" :title="autor">
+                      {{ autor.charAt(0).toUpperCase() }}
+                    </div>
+                    <div v-if="pub.autores?.length > 3"
+                      class="avatar-circle-sm bg-light text-muted border border-white d-flex align-items-center justify-content-center rounded-circle fw-bold"
+                      style="width: 30px; height: 30px; font-size: 0.7rem; margin-left: -8px;">
+                      +{{ pub.autores.length - 3 }}
+                    </div>
                   </div>
-                  <div v-if="pub.autores?.length > 3" class="avatar-circle-sm bg-light text-muted border border-white d-flex align-items-center justify-content-center rounded-circle fw-bold"
-                       style="width: 30px; height: 30px; font-size: 0.7rem; margin-left: -8px;">
-                    +{{ pub.autores.length - 3 }}
-                  </div>
-                </div>
-              </td>
+                </td>
 
-              <td class="text-end pe-4">
-                <div class="btn-group">
-                  <nuxt-link
-                      :to="`/publicacoes/${pub.id}`"
-                      class="btn btn-sm btn-outline-secondary border-0"
-                      title="Ver Detalhes"
-                  >
-                    <i class="bi bi-eye"></i>
-                  </nuxt-link>
-
-                  <template v-if="podeGerir(pub)">
-                    <nuxt-link
-                        :to="`/publicacoes/${pub.id}/editar`"
-                        class="btn btn-sm btn-outline-primary border-0"
-                        title="Editar"
-                    >
-                      <i class="bi bi-pencil-square"></i>
+                <td class="text-end pe-4">
+                  <div class="btn-group">
+                    <nuxt-link :to="`/publicacoes/${pub.id}`" class="btn btn-sm btn-outline-secondary border-0"
+                      title="Ver Detalhes">
+                      <i class="bi bi-eye"></i>
                     </nuxt-link>
 
-                    <button
-                        @click="removerPublicacao(pub)"
-                        class="btn btn-sm btn-outline-danger border-0"
-                        title="Remover"
-                    >
-                      <i class="bi bi-trash"></i>
-                    </button>
-                  </template>
-                </div>
-              </td>
-            </tr>
+                    <template v-if="podeGerir(pub)">
+                      <nuxt-link :to="`/publicacoes/${pub.id}/editar`" class="btn btn-sm btn-outline-primary border-0"
+                        title="Editar">
+                        <i class="bi bi-pencil-square"></i>
+                      </nuxt-link>
+
+                      <button @click="removerPublicacao(pub)" class="btn btn-sm btn-outline-danger border-0"
+                        title="Remover">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </template>
+                  </div>
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -159,6 +180,12 @@ const loading = ref(true);
 const message = ref("");
 const messageType = ref("info");
 
+const filtros = ref({
+  titulo: "",
+  autor: "",
+  ano: null
+});
+
 function podeGerir(pub) {
   if (!authStore.user) return false;
   if (authStore.isAdmin || authStore.isResponsavel) return true;
@@ -174,6 +201,23 @@ async function fetchPublicacoes() {
     publicacoes.value = data;
   } catch (e) {
     message.value = "Erro ao carregar a lista de publicações.";
+    messageType.value = "danger";
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function pesquisar() {
+  loading.value = true;
+  try {
+    const query = buildQueryParams();
+
+    const data = await $fetch(`${config.public.apiBase}/publicacoes/pesquisa?${query}`,{
+      headers: { Authorization: `Bearer ${authStore.token}` }}
+    );
+    publicacoes.value = data;
+  } catch (e) {
+    message.value = "Erro ao pesquisar publicações.";
     messageType.value = "danger";
   } finally {
     loading.value = false;
@@ -197,6 +241,30 @@ async function removerPublicacao(pub) {
   }
 }
 
+function buildQueryParams() {
+  const params = new URLSearchParams();
+
+  if (filtros.value.titulo)
+    params.append("titulo", filtros.value.titulo);
+
+  if (filtros.value.autor)
+    params.append("autor", filtros.value.autor);
+
+  if (filtros.value.ano)
+    params.append("ano", filtros.value.ano);
+
+  return params.toString();
+}
+
+function limparFiltros() {
+  filtros.value = {
+    titulo: "",
+    autor: "",
+    ano: null
+  };
+  fetchPublicacoes();
+}
+
 onMounted(() => {
   fetchPublicacoes();
 });
@@ -211,7 +279,7 @@ onMounted(() => {
 }
 
 /* Efeito de sobreposição dos autores (Stack) */
-.-space-x-2 > * {
+.-space-x-2>* {
   box-shadow: 0 0 0 2px #fff;
 }
 
@@ -220,6 +288,7 @@ onMounted(() => {
 .fade-leave-active {
   transition: opacity 0.5s ease;
 }
+
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;

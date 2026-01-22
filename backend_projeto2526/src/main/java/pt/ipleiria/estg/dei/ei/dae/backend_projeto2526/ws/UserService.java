@@ -1,6 +1,6 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 
-import jakarta.annotation.security.PermitAll; // <--- Importante
+import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
 import jakarta.inject.Inject;
@@ -15,6 +15,8 @@ import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ActivityLogDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserCreateDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserDTO;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserRoleDTO; // <--- NOVO IMPORT
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserImportDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.ActivityLogBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.UserBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.ActivityLog;
@@ -32,7 +34,7 @@ import java.util.Map;
 @Path("/utilizadores")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-@Authenticated // Protege a classe toda por defeito
+@Authenticated 
 public class UserService {
 
     @EJB
@@ -202,9 +204,8 @@ public class UserService {
         return Response.ok().entity("User deleted").build();
     }
 
-    // --- 8. FOTOS DE PERFIL (IMPLEMENTAÇÃO COMPLETA) ---
+    // --- 8. FOTOS DE PERFIL ---
 
-    // POST -> Mantém-se autenticado e restrito (Só o user ou admin podem mudar)
     @POST
     @Path("/{username}/foto")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
@@ -246,12 +247,10 @@ public class UserService {
         return Response.status(Response.Status.BAD_REQUEST).build();
     }
 
-    // GET -> ALTERADO PARA PÚBLICO (@PermitAll)
-    // Isto resolve o erro OpaqueResponseBlocking no browser
     @GET
     @Path("/{username}/foto")
     @Produces(MediaType.APPLICATION_OCTET_STREAM)
-    @PermitAll // <--- Permite acesso sem token (essencial para <img src="...">)
+    @PermitAll 
     public Response downloadPhoto(@PathParam("username") String username) throws MyEntityNotFoundException {
         
         File file = userBean.getPhoto(username);
@@ -265,6 +264,68 @@ public class UserService {
         
         return Response.status(Response.Status.NOT_FOUND).entity("Photo not found").build();
     }
+
+    // --- 9. IMPORTAÇÃO CSV ---
+    @POST
+    @Path("/import")
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @RolesAllowed({"Administrador"})
+    public Response importUsers(MultipartFormDataInput input) {
+        try {
+            Map<String, List<InputPart>> uploadForm = input.getFormDataMap();
+            List<InputPart> inputParts = uploadForm.get("file"); 
+
+            if (inputParts == null || inputParts.isEmpty()) {
+                return Response.status(Response.Status.BAD_REQUEST).entity("No file uploaded").build();
+            }
+
+            InputPart part = inputParts.get(0);
+            InputStream inputStream = part.getBody(InputStream.class, null);
+
+            UserImportDTO result = userBean.importUsers(inputStream);
+
+            String adminUsername = securityContext.getUserPrincipal().getName();
+            User admin = userBean.find(adminUsername);
+            if (admin != null) {
+                activityLogBean.create(admin, "IMPORTACAO_CSV", 
+                    "Importação CSV: " + result.getSuccessCount() + " criados, " + result.getErrorMessages().size() + " erros.");
+            }
+
+            return Response.ok(result).build();
+
+        } catch (IOException e) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity("Erro ao ler ficheiro: " + e.getMessage()).build();
+        }
+    }
+
+    // --- 10. ALTERAR ROLE DO UTILIZADOR ---
+    @PATCH
+    @Path("/{username}/role")
+    @RolesAllowed({"Administrador"})
+    public Response changeRole(@PathParam("username") String username, UserRoleDTO dto) 
+            throws MyEntityNotFoundException {
+        
+        // Validação defensiva: DTO vs PathParam
+        if (!username.equals(dto.getUsername())) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity("Inconsistência entre URL e Body").build();
+        }
+
+        // Executar a mudança
+        userBean.changeRole(username, dto.getRole());
+
+        // Log
+        User admin = userBean.find(securityContext.getUserPrincipal().getName());
+        if (admin != null) {
+            activityLogBean.create(admin, "ALTERACAO_ROLE", 
+                "Alterou a role de " + username + " para " + dto.getRole());
+        }
+
+        return Response.ok().build();
+    }
+    // -------------------------------------------------------------
+
+    // --- UTILS ---
 
     private String getFileName(MultivaluedMap<String, String> header) {
         String[] contentDisposition = header.getFirst("Content-Disposition").split(";");
