@@ -174,6 +174,52 @@ public class PublicacaoBean {
         }
     }
 
+    // Método para ADICIONAR autor
+    public void associarAutor(Long idPublicacao, String usernameAutor) {
+        // 1. Buscar a Publicação
+        Publicacao p = em.find(Publicacao.class, idPublicacao);
+        if (p == null) {
+            throw new EntityNotFoundException("Publicação não encontrada.");
+        }
+
+        // 2. Buscar o Utilizador
+        User u = em.find(User.class, usernameAutor);
+        if (u == null) {
+            throw new EntityNotFoundException("Utilizador com username '" + usernameAutor + "' não encontrado.");
+        }
+
+        // 3. Verificar se já existe
+        if (p.getAutores().contains(u)) {
+            throw new IllegalArgumentException("O utilizador '" + usernameAutor + "' já é autor desta publicação.");
+        }
+
+        // 4. Adicionar (Usa o método que criámos na Entidade)
+        p.addAutor(u);
+
+        // (Opcional) Log de atividade
+        // activityLogBean.create(u, "ASSOCIACAO", "Foi adicionado à publicação: " + p.getTitulo(), p);
+    }
+
+    // Método para REMOVER autor
+    public void desassociarAutor(Long idPublicacao, String usernameAutor) {
+        Publicacao p = em.find(Publicacao.class, idPublicacao);
+        if (p == null) throw new EntityNotFoundException("Publicação não encontrada.");
+
+        User u = em.find(User.class, usernameAutor);
+        if (u == null) throw new EntityNotFoundException("Utilizador não encontrado.");
+
+        if (!p.getAutores().contains(u)) {
+            throw new IllegalArgumentException("Este utilizador não é autor desta publicação.");
+        }
+
+        // Regra de Negócio: Não deixar remover o último autor (opcional)
+        if (p.getAutores().size() <= 1) {
+            throw new IllegalStateException("A publicação tem de ter pelo menos um autor.");
+        }
+
+        p.removeAutor(u);
+    }
+
     public void update(Long id, PublicacaoDetailDTO pDTO, String usernameLogado, String roleLogado)
             throws OptimisticLockException, SecurityException {
 
@@ -186,6 +232,7 @@ public class PublicacaoBean {
         boolean isAutor = p.getAutores().stream()
                 .anyMatch(a -> a.getUsername().equals(usernameLogado));
 
+        // No PublicacaoBean, protege a comparação:
         boolean isGestor = "Administrador".equalsIgnoreCase(roleLogado) ||
                 "Responsavel".equalsIgnoreCase(roleLogado);
 

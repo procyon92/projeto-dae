@@ -1,91 +1,209 @@
 <template>
-  <div class="container mt-5">
+  <div class="container mt-5 mb-5">
+
     <div class="d-flex justify-content-between align-items-center mb-4">
       <div>
-        <h2 class="mb-0">
-          <i class="bi bi-pencil-square me-2"></i>Editar Publicação
-          <span v-if="publicacao" class="text-muted fs-5">ID: #{{ publicacao.id }}</span>
-        </h2>
+        <h3 class="fw-bold text-dark mb-0">
+          <i class="bi bi-pencil-square text-primary me-2"></i>Editar Publicação
+        </h3>
+        <span v-if="publicacao" class="text-muted small">A atualizar a publicação ID: #{{ idParam }}</span>
       </div>
-      <nuxt-link :to="`/publicacoes`" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-arrow-left"></i> Cancelar e Voltar
-      </nuxt-link>
+
+      <button @click="router.back()" class="btn btn-outline-secondary rounded-pill px-4 shadow-sm">
+        <i class="bi bi-arrow-left me-1"></i> Voltar
+      </button>
     </div>
 
-    <hr />
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
 
-    <div v-for="(msg, index) in messages" :key="index"
-         :class="`alert alert-${msg.type} alert-dismissible fade show shadow-sm`" role="alert">
-      <i class="bi" :class="msg.type === 'success' ? 'bi-check-circle' : 'bi-exclamation-triangle'"></i>
-      {{ msg.text }}
-      <button type="button" class="btn-close" @click="messages.splice(index, 1)"></button>
-    </div>
+        <div v-if="pending" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="text-muted mt-2">A carregar dados da publicação...</p>
+        </div>
 
-    <div v-if="pending" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status"></div>
-      <p class="mt-2 text-muted">A carregar dados da publicação...</p>
-    </div>
-
-    <div v-else-if="error || !publicacao" class="alert alert-danger shadow-sm">
-      <i class="bi bi-exclamation-octagon me-2"></i>
-      Erro ao carregar dados. Verifique se o ID está correto ou se o servidor está ativo.
-    </div>
-
-    <div v-else class="card shadow-sm border-0">
-      <div class="card-header bg-dark text-white fw-bold py-3">
-        <i class="bi bi-journal-text me-2"></i>Informação da Publicação
-      </div>
-      <div class="card-body p-4">
-        <form @submit.prevent="onUpdatePublicacao">
-
-          <div class="mb-3">
-            <label class="form-label fw-bold">Título</label>
-            <input v-model="form.titulo" type="text" class="form-control" required />
-          </div>
-
-          <div class="row">
-            <div class="col-md-6 mb-3">
-              <label class="form-label fw-bold">Área Científica</label>
-              <input
-                  v-model="form.areaCientifica"
-                  type="text"
-                  class="form-control"
-                  placeholder="Ex: Ciência de Dados"
-                  required
-              />
+        <div v-else-if="error || !publicacao" class="alert alert-danger shadow-sm rounded-4 border-0 p-4">
+          <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-octagon-fill fs-2 me-3"></i>
+            <div>
+              <h5 class="fw-bold mb-1">Erro ao carregar publicação</h5>
+              <p class="mb-0">Não foi possível encontrar os dados. Verifique se o servidor está ativo.</p>
             </div>
+          </div>
+          <div class="mt-3">
+            <nuxt-link to="/publicacoes" class="btn btn-sm btn-outline-danger">Voltar à lista</nuxt-link>
+          </div>
+        </div>
 
-            <div class="col-md-6 mb-3">
-              <label class="form-label fw-bold">Tipo de Publicação</label>
-              <select v-model="form.tipo" class="form-select" required>
-                <option value="" disabled>Selecione um tipo...</option>
-                <option v-for="t in tiposPublicacao" :key="t.value" :value="t.value">
-                  {{ t.label }}
-                </option>
-              </select>
+        <div v-else class="card border-0 shadow-lg rounded-4 overflow-hidden">
+
+          <div class="card-header bg-primary bg-gradient text-white py-3">
+            <div class="d-flex align-items-center gap-2">
+              <div class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                <i class="bi bi-journal-text fs-5"></i>
+              </div>
+              <div>
+                <h5 class="mb-0 fw-bold">Conteúdo Científico</h5>
+                <small class="text-white-50">Edição de metadados e conteúdo</small>
+              </div>
             </div>
           </div>
 
-          <div class="mb-3">
-            <label class="form-label fw-bold">Resumo (Abstract)</label>
-            <textarea v-model="form.resumo" class="form-control" rows="5" required></textarea>
-          </div>
+          <div class="card-body p-4 p-md-5">
 
-          <div class="mb-4">
-            <div class="form-check form-switch">
-              <input v-model="form.confidencial" class="form-check-input" type="checkbox" id="checkConf" />
-              <label class="form-check-label fw-bold" for="checkConf">Confidencial</label>
-            </div>
-            <div class="form-text">As publicações confidenciais não são visíveis para utilizadores externos se tiverem role Colaborador.</div>
-          </div>
+            <transition name="fade">
+              <div v-if="errorMessage" class="alert alert-danger border-0 shadow-sm rounded-3 mb-4 d-flex flex-column flex-md-row align-items-start align-items-md-center gap-3">
+                <i class="bi bi-exclamation-triangle-fill fs-3 text-danger"></i>
+                <div class="flex-grow-1">
+                  <strong>Atenção: Conflito de Versões!</strong>
+                  <p class="mb-0 small">{{ errorMessage }}</p>
+                </div>
+                <button @click="forceReload" class="btn btn-sm btn-light text-danger fw-bold border shadow-sm text-nowrap">
+                  <i class="bi bi-arrow-clockwise me-1"></i> Atualizar Dados
+                </button>
+              </div>
+            </transition>
 
-          <div class="d-flex justify-content-end gap-2 border-top pt-3">
-            <button type="submit" class="btn btn-success px-4" :disabled="saving">
-              <span v-if="saving" class="spinner-border spinner-border-sm me-1"></span>
-              <i v-else class="bi bi-save me-2"></i> Guardar Alterações
-            </button>
+            <form @submit.prevent="onUpdatePublicacao">
+
+              <h6 class="text-uppercase text-muted small fw-bold mb-3 border-bottom pb-2">
+                <i class="bi bi-info-circle-fill me-1"></i> Identificação Geral
+              </h6>
+
+              <div class="mb-4">
+                <label class="form-label small fw-bold text-secondary">TÍTULO DA PUBLICAÇÃO</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-white border-end-0 text-primary">
+                    <i class="bi bi-fonts"></i>
+                  </span>
+                  <input v-model="form.titulo" type="text" class="form-control border-start-0 ps-0" required />
+                </div>
+              </div>
+
+              <div class="row g-4 mb-4">
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-secondary">ÁREA CIENTÍFICA</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0 text-primary">
+                      <i class="bi bi-microscope"></i>
+                    </span>
+                    <input v-model="form.areaCientifica" type="text" class="form-control border-start-0 ps-0" required />
+                  </div>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label small fw-bold text-secondary">TIPO DE PUBLICAÇÃO</label>
+                  <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0 text-primary">
+                      <i class="bi bi-tags-fill"></i>
+                    </span>
+                    <select v-model="form.tipo" class="form-select border-start-0 ps-0" required>
+                      <option v-for="t in tiposPublicacao" :key="t.value" :value="t.value">{{ t.label }}</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label small fw-bold text-secondary d-flex justify-content-between">
+                  AUTORES (USERNAMES)
+                  <span v-if="addingAuthor" class="text-primary spinner-border spinner-border-sm"></span>
+                </label>
+
+                <div class="form-control d-flex flex-wrap align-items-center gap-2" style="min-height: 45px;">
+                  <span v-for="(autor, index) in form.autores" :key="index" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-2">
+                    <i class="bi bi-person-fill me-1"></i> {{ autor }}
+                    <i @click="removerAutor(autor)" class="bi bi-x ms-2 cursor-pointer hover-danger" title="Remover autor" style="cursor:pointer"></i>
+                  </span>
+
+                  <input
+                      v-model="newAuthorUsername"
+                      @keydown.enter.prevent="adicionarAutor"
+                      type="text"
+                      class="border-0 bg-transparent flex-grow-1"
+                      placeholder="Adicionar username + Enter..."
+                      style="outline: none; min-width: 150px;"
+                      :disabled="addingAuthor"
+                  />
+                </div>
+                <div class="form-text small">Escreva o username do utilizador e pressione Enter para adicionar.</div>
+              </div>
+
+              <h6 class="text-uppercase text-muted small fw-bold mb-3 border-bottom pb-2 mt-4">
+                <i class="bi bi-file-earmark-text-fill me-1"></i> Detalhes
+              </h6>
+
+              <div class="mb-4">
+                <label class="form-label small fw-bold text-secondary">RESUMO (ABSTRACT)</label>
+                <textarea v-model="form.resumo" class="form-control" rows="6" required></textarea>
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label small fw-bold text-secondary">PALAVRAS-CHAVE</label>
+                <div class="form-control d-flex flex-wrap align-items-center gap-2" style="min-height: 45px;">
+                  <span v-for="(kw, index) in form.palavrasChave" :key="index" class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-3 py-2">
+                    {{ kw }} <i @click="removeKeyword(index)" class="bi bi-x ms-1 cursor-pointer" style="cursor: pointer"></i>
+                  </span>
+                  <input
+                      v-model="newKeyword"
+                      @keydown.enter.prevent="addKeyword"
+                      type="text"
+                      class="border-0 bg-transparent flex-grow-1"
+                      placeholder="Adicionar palavra-chave + Enter"
+                      style="outline: none;"
+                  />
+                </div>
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label small fw-bold text-secondary">TAGS (#)</label>
+                <div class="form-control d-flex flex-wrap align-items-center gap-2" style="min-height: 45px;">
+                  <span v-for="(tag, index) in form.tags" :key="index" class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-3 py-2">
+                    #{{ tag }} <i @click="removeTag(index)" class="bi bi-x ms-1 cursor-pointer" style="cursor: pointer"></i>
+                  </span>
+                  <input
+                      v-model="newTag"
+                      @keydown.enter.prevent="addTag"
+                      type="text"
+                      class="border-0 bg-transparent flex-grow-1"
+                      placeholder="Adicionar tag + Enter"
+                      style="outline: none;"
+                  />
+                </div>
+              </div>
+
+              <h6 class="text-uppercase text-muted small fw-bold mb-3 border-bottom pb-2 mt-4">
+                <i class="bi bi-shield-lock-fill me-1"></i> Segurança
+              </h6>
+
+              <div class="card bg-light border-0 p-3 mb-4">
+                <div class="form-check form-switch p-0 ps-5">
+                  <input v-model="form.confidencial" class="form-check-input" type="checkbox" id="checkConf" style="cursor: pointer; width: 3em; height: 1.5em; margin-left: -2.5em;" />
+                  <label class="form-check-label fw-bold text-dark pt-1" for="checkConf" style="cursor: pointer;">Marcar como Confidencial</label>
+                </div>
+                <small class="text-muted mt-2 d-block">
+                  <i class="bi bi-info-circle me-1"></i> Restrito a autores e responsáveis.
+                </small>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2 mt-5 pt-3 border-top">
+                <button type="button" @click="router.back()" class="btn btn-light border btn-lg rounded-pill px-4">
+                  Cancelar
+                </button>
+
+                <button
+                    type="submit"
+                    class="btn btn-primary btn-lg rounded-pill px-5 shadow-sm"
+                    :disabled="saving"
+                >
+                  <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
+                  <span v-else><i class="bi bi-save-fill me-2"></i>Guardar Alterações</span>
+                </button>
+              </div>
+
+            </form>
           </div>
-        </form>
+        </div>
       </div>
     </div>
   </div>
@@ -95,28 +213,30 @@
 import { useAuthStore } from "~/stores/auth-store";
 
 definePageMeta({ middleware: "auth" });
+useHead({ title: 'Editar Publicação' });
 
 const route = useRoute();
+const router = useRouter();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const idParam = route.params.id;
 
-const messages = ref([]);
+// Estados Globais
 const saving = ref(false);
+const errorMessage = ref(null);
 
-const form = reactive({
-  titulo: "",
-  areaCientifica: "",
-  tipo: "",
-  resumo: "",
-  confidencial: false,
-});
+// Inputs Temporários
+const newKeyword = ref("");
+const newTag = ref("");
+const newAuthorUsername = ref("");
+const addingAuthor = ref(false);
 
-// Lista fixa de tipos conforme a Enum do Backend
-const tiposPublicacao = ref([
+// Lista de Tipos (Completa)
+const tiposPublicacao = [
   { value: 'ARTIGO_CIENTIFICO', label: 'Artigo Científico' },
   { value: 'COMUNICACAO_CONFERENCIA', label: 'Comunicação em Conferência' },
   { value: 'LIVRO', label: 'Livro' },
+  { value: 'CAPITULO_LIVRO', label: 'Capítulo de Livro' },
   { value: 'RELATORIO_TECNICO', label: 'Relatório Técnico' },
   { value: 'PATENTE', label: 'Patente' },
   { value: 'DATASET', label: 'Dados Científicos (Dataset)' },
@@ -124,29 +244,125 @@ const tiposPublicacao = ref([
   { value: 'MODELO_IA', label: 'Modelo de IA' },
   { value: 'BASE_DADOS', label: 'Base de Dados' },
   { value: 'TESE', label: 'Tese (Mestrado/Doutoramento)' },
-  { value: 'ARTIGO_DIVULGACAO', label: 'Artigo de Divulgação' }
-]);
+  { value: 'ARTIGO_DIVULGACAO', label: 'Artigo de Divulgação' },
+  { value: 'OUTRO', label: 'Outro' }
+];
 
-// Carregar dados iniciais (GET /{id})
-const { data: publicacao, pending, error } = await useFetch(
+// Objeto do Formulário
+const form = ref({
+  titulo: "",
+  areaCientifica: "",
+  tipo: "",
+  resumo: "",
+  confidencial: false,
+  palavrasChave: [],
+  tags: [],
+  autores: [], // <--- Lista de usernames
+  version: 0
+});
+
+// 1. Fetch de Dados
+const { data: publicacao, pending, error, refresh } = await useFetch(
     `${config.public.apiBase}/publicacoes/${idParam}`,
     { headers: { Authorization: `Bearer ${authStore.token}` } }
 );
 
-// Preencher o formulário assim que os dados chegam
-watch(publicacao, (val) => {
-  if (val) {
-    form.titulo = val.titulo;
-    form.areaCientifica = val.areaCientifica;
-    form.tipo = val.tipo;
-    form.resumo = val.resumo;
-    form.confidencial = val.confidencial;
+// 2. Preencher formulário
+watchEffect(() => {
+  if (publicacao.value) {
+    const p = publicacao.value;
+    form.value = {
+      titulo: p.titulo,
+      areaCientifica: p.areaCientifica,
+      tipo: p.tipo,
+      resumo: p.resumo,
+      confidencial: p.confidencial,
+      palavrasChave: [...p.palavrasChave],
+      tags: [...p.tags],
+      autores: [...p.autores], // Carrega autores existentes
+      version: p.version
+    };
   }
-}, { immediate: true });
+});
 
+// ... (resto do código igual) ...
+
+// --- LÓGICA DE AUTORES CORRIGIDA ---
+async function adicionarAutor() {
+  const username = newAuthorUsername.value.trim();
+  if (!username) return;
+
+  if (form.value.autores.includes(username)) {
+    alert("Este utilizador já é autor.");
+    newAuthorUsername.value = "";
+    return;
+  }
+
+  addingAuthor.value = true;
+  try {
+    // 1. Chama o Backend
+    await $fetch(`${config.public.apiBase}/publicacoes/${idParam}/autores/${username}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authStore.token}` }
+    });
+
+    // 2. CRUCIAL: Atualiza os dados do servidor para obter a NOVA VERSÃO
+    // O watchEffect lá em cima vai atualizar o formulário automaticamente
+    await refresh();
+
+    // Limpa o input
+    newAuthorUsername.value = "";
+
+  } catch (err) {
+    if (err.response?.status === 404) {
+      alert(`O utilizador "${username}" não existe.`);
+    } else {
+      alert("Erro ao adicionar autor: " + (err.data || "Erro desconhecido"));
+    }
+  } finally {
+    addingAuthor.value = false;
+  }
+}
+
+async function removerAutor(username) {
+  if (!confirm(`Remover "${username}" dos autores?`)) return;
+
+  try {
+    // 1. Chama o Backend
+    await $fetch(`${config.public.apiBase}/publicacoes/${idParam}/autores/${username}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authStore.token}` }
+    });
+
+    // 2. CRUCIAL: Atualiza os dados do servidor para obter a NOVA VERSÃO
+    await refresh();
+
+  } catch (err) {
+    alert(err.data?.message || "Erro ao remover autor.");
+  }
+}
+
+// --- OUTROS ARRAYS ---
+function addKeyword() {
+  if (newKeyword.value.trim() && !form.value.palavrasChave.includes(newKeyword.value.trim())) {
+    form.value.palavrasChave.push(newKeyword.value.trim());
+    newKeyword.value = "";
+  }
+}
+function removeKeyword(index) { form.value.palavrasChave.splice(index, 1); }
+
+function addTag() {
+  if (newTag.value.trim() && !form.value.tags.includes(newTag.value.trim())) {
+    form.value.tags.push(newTag.value.trim());
+    newTag.value = "";
+  }
+}
+function removeTag(index) { form.value.tags.splice(index, 1); }
+
+// --- ATUALIZAR (PUT) ---
 async function onUpdatePublicacao() {
   saving.value = true;
-  messages.value = [];
+  errorMessage.value = null;
 
   try {
     await $fetch(`${config.public.apiBase}/publicacoes/${idParam}`, {
@@ -156,22 +372,47 @@ async function onUpdatePublicacao() {
         Authorization: `Bearer ${authStore.token}`
       },
       body: {
-        id: idParam,
-        titulo: form.titulo,
-        areaCientifica: form.areaCientifica,
-        tipo: form.tipo,
-        resumo: form.resumo,
-        confidencial: form.confidencial,
-        version: publicacao.value.version // Necessário para Lock Optimista (Ficha 5)
+        ...form.value,
+        id: idParam
       },
     });
 
-    messages.value.push({ type: "success", text: "Publicação atualizada com sucesso!" });
-    setTimeout(() => navigateTo(`/publicacoes`), 1000);
+    alert("Publicação atualizada com sucesso!");
+    router.push('/publicacoes');
+
   } catch (e) {
-    messages.value.push({ type: "danger", text: e.data || "Erro ao atualizar a publicação." });
+    if (e.response && (e.response.status === 409 || e.response.status === 412)) {
+      errorMessage.value = "Outro utilizador modificou esta publicação enquanto a editavas. Por favor atualize os dados.";
+    }
+    else if (e.response && e.response.status === 403) {
+      errorMessage.value = "Não tem permissão para editar esta publicação.";
+    }
+    else {
+      errorMessage.value = "Erro ao guardar alterações. Verifique a sua ligação.";
+    }
   } finally {
     saving.value = false;
   }
 }
+
+async function forceReload() {
+  await refresh();
+  errorMessage.value = null;
+  alert("Dados atualizados com a versão mais recente do servidor.");
+}
 </script>
+
+<style scoped>
+.input-group-text { background-color: transparent; }
+.form-control:focus, .form-select:focus { box-shadow: none; border-color: #dee2e6; }
+.input-group:focus-within { box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25); border-radius: 0.375rem; }
+.input-group:focus-within .form-control, .input-group:focus-within .input-group-text, .input-group:focus-within .form-select { border-color: #86b7fe; }
+.cursor-pointer:hover { color: #dc3545; }
+.hover-danger:hover { color: #dc3545 !important; }
+
+/* Switch de Confidencialidade */
+.form-check-input:checked { background-color: #0d6efd; border-color: #0d6efd; }
+
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+</style>
