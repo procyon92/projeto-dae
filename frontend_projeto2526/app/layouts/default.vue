@@ -54,12 +54,20 @@
               </a>
               <ul class="dropdown-menu shadow border-0 mt-2 rounded-3 animate-slide-in">
                 <li><h6 class="dropdown-header text-uppercase small fw-bold">Gestão</h6></li>
+                
                 <li>
                   <nuxt-link class="dropdown-item py-2" to="/admin/utilizadores">
                     <i class="bi bi-people-fill me-2 text-primary"></i>Utilizadores
                   </nuxt-link>
                 </li>
-                </ul>
+
+                <li>
+                  <nuxt-link class="dropdown-item py-2" to="/admin/historico">
+                    <i class="bi bi-clock-history me-2 text-primary"></i>Histórico Global
+                  </nuxt-link>
+                </li>
+                
+              </ul>
             </li>
           </ul>
 
@@ -106,6 +114,13 @@
                     <i class="bi bi-person-gear me-2"></i>O meu Perfil
                   </nuxt-link>
                 </li>
+
+                <li>
+                  <nuxt-link class="dropdown-item rounded-2 py-2" to="/historico">
+                    <i class="bi bi-clock-history me-2"></i>O meu Histórico
+                  </nuxt-link>
+                </li>
+
                 <li>
                   <nuxt-link class="dropdown-item rounded-2 py-2" to="/publicacoes/me">
                     <i class="bi bi-files me-2"></i>As Minhas Publicações

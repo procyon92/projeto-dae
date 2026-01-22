@@ -135,8 +135,6 @@ async function handleLogin() {
     
     // Redirecionamento baseado no papel
     if (authStore.isAdmin) {
-        await navigateTo("/admin/users");
-    } else {
         await navigateTo("/");
     }
     

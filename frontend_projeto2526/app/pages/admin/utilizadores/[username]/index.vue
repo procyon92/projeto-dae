@@ -127,7 +127,7 @@
                 </div>
                 <div>
                   <h6 class="text-muted small mb-0">Último Acesso</h6>
-                  <h5 class="fw-bold mb-0">Nunca</h5>
+                  <h5 class="fw-bold mb-0">--</h5>
                 </div>
               </div>
             </div>
@@ -139,38 +139,12 @@
             <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2 text-primary"></i>Registo de Atividade</h5>
           </div>
           
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="bg-light text-uppercase small text-muted">
-                <tr>
-                  <th class="ps-4">Data</th>
-                  <th>Tipo</th>
-                  <th>Descrição</th>
-                </tr>
-              </thead>
-              <tbody class="border-top-0">
-                <tr>
-                  <td class="ps-4 text-muted small"><i class="bi bi-calendar3 me-2"></i>2025-10-26 10:00</td>
-                  <td><span class="badge bg-success bg-opacity-10 text-success border border-success px-2">LOGIN</span></td>
-                  <td>Iniciou sessão no sistema (IP: 192.168.1.1)</td>
-                </tr>
-                <tr>
-                  <td class="ps-4 text-muted small"><i class="bi bi-calendar3 me-2"></i>2025-10-25 15:30</td>
-                  <td><span class="badge bg-warning bg-opacity-10 text-warning border border-warning px-2">UPDATE</span></td>
-                  <td>Alterou os dados do perfil pessoal.</td>
-                </tr>
-                <tr>
-                  <td class="ps-4 text-muted small"><i class="bi bi-calendar3 me-2"></i>2025-10-20 09:15</td>
-                  <td><span class="badge bg-primary bg-opacity-10 text-primary border border-primary px-2">CREATE</span></td>
-                  <td>Conta criada pelo Administrador.</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="card-body p-0">
+             <ActivityLogTable :logs="logs" />
           </div>
-          <div class="card-footer bg-light text-center py-3">
-             <small class="text-muted fst-italic">
-                <i class="bi bi-info-circle me-1"></i> A visualização completa do histórico será implementada na fase 2.
-             </small>
+          
+          <div class="card-footer bg-light text-center py-3" v-if="logs.length > 10">
+              <small class="text-muted">A mostrar os últimos registos.</small>
           </div>
         </div>
 
@@ -193,16 +167,25 @@ const config = useRuntimeConfig();
 
 const username = route.params.username;
 const actionLoading = ref(false);
+const logs = ref([]); // Variável para guardar o histórico
 
-// Fetch dos dados (Client-side fetch para garantir token)
-// Nota: Usamos lazy:true para não bloquear a navegação
+// Fetch dos dados do Utilizador
 const { data: user, pending, error, refresh } = await useFetch(`${config.public.apiBase}/utilizadores/${username}`, {
   headers: { Authorization: `Bearer ${authStore.token}` },
-  key: username, // Garante refresh se o username mudar
+  key: username,
   lazy: true
 });
 
-// Helper para obter iniciais (Ex: "João Silva" -> "JS")
+// Fetch do Histórico (Ao montar o componente)
+onMounted(async () => {
+    try {
+        logs.value = await usersStore.fetchUserHistory(username);
+    } catch (e) {
+        console.error("Erro ao carregar histórico:", e);
+    }
+});
+
+// Helper para obter iniciais
 function getInitials(name) {
   if (!name) return "?";
   const parts = name.split(" ");
@@ -221,7 +204,7 @@ async function toggleStatus() {
   actionLoading.value = true;
   try {
     await usersStore.toggleUserStatus(username);
-    refresh(); // Atualiza a UI com os novos dados vindos do backend
+    refresh(); // Atualiza a UI com os novos dados
   } catch (e) {
     alert("Erro ao alterar estado.");
   } finally {
@@ -231,7 +214,6 @@ async function toggleStatus() {
 </script>
 
 <style scoped>
-/* Pequeno ajuste para o ícone de email */
 .icon-square {
   width: 40px;
   height: 40px;
