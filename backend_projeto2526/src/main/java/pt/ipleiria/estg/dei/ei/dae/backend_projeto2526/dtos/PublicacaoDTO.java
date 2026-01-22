@@ -1,11 +1,13 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos;
 
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
 
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class PublicacaoDTO implements Serializable {
     private Long id;

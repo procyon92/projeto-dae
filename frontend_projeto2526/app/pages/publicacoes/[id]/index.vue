@@ -20,6 +20,7 @@
     </div>
 
     <div v-else class="row">
+
       <div class="col-md-4 mb-4">
         <div class="card shadow-sm border-0 h-100">
           <div class="card-body pt-4 text-center">
@@ -67,6 +68,7 @@
       </div>
 
       <div class="col-md-8">
+
         <div class="card shadow-sm border-0 mb-4">
           <div class="card-header bg-white py-3">
             <h5 class="mb-0"><i class="bi bi-card-text me-2"></i>{{ publicacao.titulo }}</h5>
@@ -100,6 +102,87 @@
           </div>
         </div>
 
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="bi bi-paperclip me-2"></i>Documentos & Anexos</h5>
+          </div>
+          <div class="card-body">
+            <div v-if="podeGerir" class="mb-4 p-3 border border-dashed rounded bg-light">
+              <label class="form-label fw-bold small text-uppercase text-muted">Adicionar Novo Ficheiro</label>
+
+              <div class="input-group">
+                <input
+                    type="file"
+                    class="form-control"
+                    id="inputGroupFile"
+                    @change="handleFileSelect"
+                    ref="fileInputRef"
+                >
+                <button
+                    class="btn btn-primary"
+                    type="button"
+                    :disabled="!selectedFile || uploading"
+                    @click="uploadFile"
+                >
+                  <span v-if="uploading" class="spinner-border spinner-border-sm me-2"></span>
+                  <i v-else class="bi bi-cloud-upload me-2"></i>
+                  Enviar
+                </button>
+              </div>
+
+              <div v-if="selectedFile" class="mt-2 text-muted small">
+                <i class="bi bi-file-earmark-check text-success me-1"></i>
+                Selecionado: <strong>{{ selectedFile.name }}</strong>
+                ({{ (selectedFile.size / 1024).toFixed(2) }} KB)
+                <button @click="clearSelection" class="btn btn-link btn-sm text-danger p-0 ms-2" style="text-decoration: none">
+                  (Cancelar)
+                </button>
+              </div>
+
+              <div v-if="uploadMessage" :class="`mt-2 alert alert-${uploadStatus === 'success' ? 'success' : 'danger'} py-1 small mb-0`">
+                {{ uploadMessage }}
+              </div>
+            </div>
+
+            <div v-if="publicacao.documentos && publicacao.documentos.length > 0">
+              <ul class="list-group list-group-flush mt-2">
+                <li v-for="doc in publicacao.documentos" :key="doc.id" class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                  <div class="text-truncate me-2" style="max-width: 200px;">
+                    <i class="bi bi-file-earmark-pdf text-danger me-2"></i>
+                    <span :title="doc.filename">{{ doc.filename }}</span>
+                  </div>
+
+                  <div class="btn-group btn-group-sm">
+                    <button @click="downloadDocument(doc.id, doc.filename)" class="btn btn-outline-primary" title="Download">
+                      <i class="bi bi-download"></i>
+                    </button>
+
+                    <button @click="generateSummary(doc.id)" class="btn btn-outline-success" title="Gerar Resumo IA">
+                      <i class="bi bi-magic"></i> IA
+                    </button>
+
+                    <button v-if="podeGerir" @click="deleteDocument(doc.id)" class="btn btn-outline-danger" title="Apagar">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div v-else class="text-center text-muted py-2 small">
+              Esta publicação ainda não tem documentos anexados.
+            </div>
+
+            <div v-if="summaryResult" class="alert alert-info mt-3 small">
+              <div class="d-flex justify-content-between mb-2">
+                <strong><i class="bi bi-robot me-2"></i>Resumo da IA:</strong>
+                <button @click="summaryResult = null" class="btn-close btn-sm"></button>
+              </div>
+              <p class="mb-0" style="white-space: pre-wrap;">{{ summaryResult }}</p>
+            </div>
+
+          </div>
+        </div>
+
         <div class="card shadow-sm border-0">
           <div class="card-header bg-white py-3 d-flex justify-content-between">
             <h5 class="mb-0"><i class="bi bi-chat-dots me-2"></i>Comentários</h5>
@@ -114,10 +197,8 @@
             </p>
           </div>
         </div>
-      </div>
-    </div>
-  </div>
-</template>
+
+      </div> </div> </div> </template>
 
 <script setup>
 import { useAuthStore } from "~/stores/auth-store";
@@ -125,32 +206,177 @@ import { useAuthStore } from "~/stores/auth-store";
 definePageMeta({ middleware: "auth" });
 
 const route = useRoute();
-const router = useRouter(); // Importa o router para controlar o histórico
+const router = useRouter();
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const publicacaoId = route.params.id;
+const summaryResult = ref(null);
 
-// Pedido único para obter o DTO completo
+// Dados da Publicação
 const { data: publicacao, pending, error, refresh } = await useFetch(
     `${config.public.apiBase}/publicacoes/${publicacaoId}`,
     { headers: { Authorization: `Bearer ${authStore.token}` } }
 );
 
-// Lógica de Permissões
+// --- LÓGICA DE UPLOAD (Mantida do teu código) ---
+const selectedFile = ref(null);
+const uploading = ref(false);
+const uploadMessage = ref("");
+const uploadStatus = ref("");
+const fileInputRef = ref(null);
+
+function handleFileSelect(event) {
+  const file = event.target.files[0];
+  if (file) {
+    selectedFile.value = file;
+    uploadMessage.value = "";
+  }
+}
+
+function clearSelection() {
+  selectedFile.value = null;
+  if (fileInputRef.value) fileInputRef.value.value = "";
+}
+
+async function uploadFile() {
+  if (!selectedFile.value) return;
+
+  uploading.value = true;
+  uploadMessage.value = "";
+
+  const formData = new FormData();
+  formData.append('file', selectedFile.value);
+  formData.append('publicationId', publicacaoId);
+
+  try {
+    // Pedido POST multipart/form-data automático
+    await $fetch(`${config.public.apiBase}/documents/upload`, {
+      method: 'POST',
+      body: formData,
+      headers: {
+        Authorization: `Bearer ${authStore.token}`
+      }
+    });
+
+    uploadStatus.value = 'success';
+    uploadMessage.value = "Upload concluído com sucesso!";
+    clearSelection();
+    refresh(); // Atualiza para mostrar o novo documento na lista
+
+  } catch (err) {
+    console.error(err);
+    uploadStatus.value = 'error';
+    uploadMessage.value = "Erro no upload: " + (err.data || err.message);
+  } finally {
+    uploading.value = false;
+  }
+}
+
+// --- OUTRAS LÓGICAS (Permissões, etc) ---
 const podeGerir = computed(() => {
   if (!authStore.user || !publicacao.value) return false;
-  // Admin ou Dono (usernameDono deve estar no DTO)
-  return authStore.user.role === 'Administrador' ||
-      authStore.user.username === publicacao.value.autores;
+
+  const username = authStore.user.name;
+  const autores = publicacao.value.autores;
+
+  if (authStore.user.role === 'Administrador') return true;
+
+  // Compatibilidade caso autores seja array ou string
+  if (Array.isArray(autores)) {
+    return autores.includes(username);
+  }
+  return autores === username;
 });
 
-// Lógica de Badge para o booleano confidencial
 function getStatusBadgeClass(isConfidencial) {
   return isConfidencial ? "badge bg-warning text-dark" : "badge bg-success";
+}
+
+async function toggleConfidencialidade() {
+  try {
+    await $fetch(`${config.public.apiBase}/publicacoes/${publicacaoId}/visibilidade`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${authStore.token}` }
+    });
+    refresh();
+  } catch (err) {
+    alert("Erro ao alterar visibilidade.");
+  }
+}
+
+async function confirmarEliminacao() {
+  if (confirm("Deseja eliminar permanentemente esta publicação?")) {
+    try {
+      await $fetch(`${config.public.apiBase}/publicacoes/${publicacaoId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${authStore.token}` }
+      });
+      navigateTo('/publicacoes');
+    } catch (err) {
+      alert("Erro ao eliminar.");
+    }
+  }
 }
 
 function formatarData(data) {
   if (!data) return "N/A";
   return new Date(data).toLocaleDateString('pt-PT');
+}
+
+// 1. Download Seguro (Envia o Token JWT)
+async function downloadDocument(docId, filename) {
+  try {
+    const blob = await $fetch(`${config.public.apiBase}/documents/${docId}/download`, {
+      method: 'GET',
+      responseType: 'blob', // Importante para ficheiros binários
+      headers: { Authorization: `Bearer ${authStore.token}` }
+    });
+
+    // Cria um link temporário para forçar o download no browser
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  } catch (err) {
+    alert("Erro ao fazer download. Verifique se tem permissão.");
+  }
+}
+
+// 2. Gerar Resumo com IA
+async function generateSummary(docId) {
+  summaryResult.value = "A gerar resumo inteligente... Por favor aguarde...";
+  try {
+    const text = await $fetch(`${config.public.apiBase}/documents/${docId}/summary`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authStore.token}` }
+    });
+    if (publicacao.value) {
+      publicacao.value.resumo = text;
+    }
+
+    summaryResult.value = null;
+    //alert("Resumo gerado e guardado com sucesso!");
+  } catch (err) {
+    summaryResult.value = null;
+    alert("Erro ao gerar resumo: O serviço de IA pode estar indisponível.");
+  }
+}
+
+// 3. Apagar Documento
+async function deleteDocument(docId) {
+  if (!confirm("Tem a certeza que quer apagar este ficheiro?")) return;
+  try {
+    await $fetch(`${config.public.apiBase}/documents/${docId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authStore.token}` }
+    });
+    refresh(); // Atualiza a lista automaticamente
+  } catch (err) {
+    alert("Erro ao apagar o documento.");
+  }
 }
 </script>
