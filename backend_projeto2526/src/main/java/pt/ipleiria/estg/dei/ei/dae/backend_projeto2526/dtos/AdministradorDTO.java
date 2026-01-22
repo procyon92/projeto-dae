@@ -10,8 +10,8 @@ public class AdministradorDTO extends UserDTO {
         super();
     }
 
-    public AdministradorDTO(String username, String name, String email, boolean active) {
-        super(username, name, email, "Administrador", active);
+    public AdministradorDTO(String username, String name, String email, boolean active, String photo) {
+        super(username, name, email, "Administrador", active, photo);
     }
 
     public static AdministradorDTO from(Administrador administrador) {
@@ -19,7 +19,8 @@ public class AdministradorDTO extends UserDTO {
                 administrador.getUsername(),
                 administrador.getName(),
                 administrador.getEmail(),
-                administrador.isActive()
+                administrador.isActive(),
+                administrador.getPhoto()
         );
     }
 

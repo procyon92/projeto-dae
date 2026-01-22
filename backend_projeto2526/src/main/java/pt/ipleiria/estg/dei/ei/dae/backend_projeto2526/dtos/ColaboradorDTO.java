@@ -10,8 +10,8 @@ public class ColaboradorDTO extends UserDTO {
         super();
     }
 
-    public ColaboradorDTO(String username, String name, String email, boolean active) {
-        super(username, name, email, "Colaborador", active);
+    public ColaboradorDTO(String username, String name, String email, boolean active, String photo) {
+        super(username, name, email, "Colaborador", active, photo);
     }
 
     public static ColaboradorDTO from(Colaborador colaborador) {
@@ -19,7 +19,8 @@ public class ColaboradorDTO extends UserDTO {
                 colaborador.getUsername(),
                 colaborador.getName(),
                 colaborador.getEmail(),
-                colaborador.isActive()
+                colaborador.isActive(),
+                colaborador.getPhoto()
         );
     }
 
