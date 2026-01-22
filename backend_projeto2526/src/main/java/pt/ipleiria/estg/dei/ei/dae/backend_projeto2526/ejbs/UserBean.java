@@ -237,4 +237,15 @@ public class UserBean {
         User user = findOrFail(username);
         em.remove(user);
     }
+
+    // Permite verificar se o user está ativo sem carregar a entidade toda
+    public boolean isUserActive(String username) {
+        try {
+            return em.createQuery("SELECT u.active FROM User u WHERE u.username = :username", Boolean.class)
+                    .setParameter("username", username)
+                    .getSingleResult();
+        } catch (NoResultException e) {
+            return false; // Se não existe, não está ativo
+        }
+    }
 }
