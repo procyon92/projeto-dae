@@ -23,7 +23,7 @@
         <i class="bi bi-exclamation-octagon-fill fs-1 me-3"></i>
         <div>
           <h5 class="alert-heading fw-bold">Utilizador não encontrado</h5>
-          <p class="mb-0">Não foi possível carregar os dados para o username <strong>{{ username }}</strong>. Verifique se o utilizador existe.</p>
+          <p class="mb-0">Não foi possível carregar os dados para o username <strong>{{ username }}</strong>.</p>
         </div>
       </div>
       <div class="mt-3">
@@ -58,7 +58,7 @@
                 >
                   {{ getInitials(user.name) }}
                 </div>
-                </div>
+              </div>
             </div>
 
             <div class="mt-5 pt-3">
@@ -173,30 +173,42 @@ definePageMeta({ middleware: "auth" });
 useHead({ title: 'Detalhes do Utilizador' });
 
 const route = useRoute();
+const router = useRouter(); // Importante para o redirecionamento
 const authStore = useAuthStore();
 const usersStore = useUsersStore();
 const config = useRuntimeConfig();
 
 const username = route.params.username;
+
+// --- PROTEÇÃO DE ROTA (NOVO) ---
+// Se o username da rota for o meu próprio, redireciona para a lista
+// ou para a página "Meu Perfil" se a tiveres criada.
+if (authStore.user && authStore.user.username === username) {
+    // router.push('/admin/perfil'); // Se tiveres uma página "Meu Perfil"
+    router.push('/admin/utilizadores'); // Caso contrário, volta à lista
+}
+// -------------------------------
+
 const actionLoading = ref(false);
 const logs = ref([]); 
 
 // Fetch dos dados do Utilizador
+// (Nota: O código abaixo só corre se não houver redirecionamento acima)
 const { data: user, pending, error, refresh } = await useFetch(`${config.public.apiBase}/utilizadores/${username}`, {
   headers: { Authorization: `Bearer ${authStore.token}` },
   key: username,
   lazy: true
 });
 
-// URL da Foto (Reativa)
 const photoUrl = computed(() => {
     if(!user.value || !user.value.photo) return null;
-    // Cache busting
     return `${config.public.apiBase}/utilizadores/${username}/foto?v=${user.value.photo}`;
 });
 
-// Fetch do Histórico
 onMounted(async () => {
+    // Dupla verificação no mount para garantir
+    if (authStore.user && authStore.user.username === username) return;
+
     try {
         logs.value = await usersStore.fetchUserHistory(username);
     } catch (e) {
@@ -204,7 +216,6 @@ onMounted(async () => {
     }
 });
 
-// Fallback se a imagem der erro (ex: ficheiro apagado no servidor)
 function handleImageError(e) {
     e.target.style.display = 'none';
 }

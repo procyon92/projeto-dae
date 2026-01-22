@@ -90,11 +90,13 @@
                 <div>
                     <h5 class="fw-bold mb-1">{{ user.name }}</h5>
                     <p class="text-muted small mb-0">
-                        Alterar a foto de perfil do utilizador. <br>
+                        Role atual: <span class="badge bg-secondary">{{ user.role }}</span>
+                        <br>
                         <span class="text-info fst-italic" v-if="uploading">A carregar nova foto...</span>
                     </p>
                 </div>
             </div>
+
             <form @submit.prevent="onUpdateUser">
               
               <h6 class="text-uppercase text-muted small fw-bold mb-3 border-bottom pb-2">
@@ -124,19 +126,21 @@
                 <div class="col-md-6">
                   <label class="form-label small fw-bold text-secondary">FUNÇÃO (ROLE)</label>
                   <div class="input-group">
-                    <span class="input-group-text bg-light border-end-0 text-muted">
+                    <span class="input-group-text bg-white border-end-0 text-primary">
                       <i class="bi bi-shield-fill"></i>
                     </span>
-                    <input
-                      type="text"
-                      class="form-control bg-light text-muted border-start-0 ps-0"
-                      :value="user.role"
-                      disabled
-                      readonly
-                    />
-                    <span class="input-group-text bg-light border-start-0 text-muted">
-                      <i class="bi bi-lock-fill small"></i>
-                    </span>
+                    <select 
+                        v-model="form.role" 
+                        class="form-select border-start-0 ps-0"
+                        :class="{'text-danger fw-bold': form.role !== user.role}"
+                    >
+                        <option value="Administrador">Administrador</option>
+                        <option value="Colaborador">Colaborador</option>
+                        <option value="Responsavel">Responsável</option>
+                    </select>
+                  </div>
+                  <div v-if="form.role !== user.role" class="form-text text-warning">
+                    <i class="bi bi-info-circle"></i> Atenção: Alterar a role modifica as permissões imediatamente.
                   </div>
                 </div>
               </div>
@@ -233,25 +237,30 @@ if (!authStore.isAdmin) {
   router.push("/");
 }
 
-// Obtém o username do parametro da rota (ex: /admin/utilizadores/joao/editar)
 const usernameParam = route.params.username;
+
+// --- PROTEÇÃO DE ROTA (NOVO) ---
+// Se tentar editar o próprio user por esta rota, redireciona para a lista.
+if (authStore.user && authStore.user.username === usernameParam) {
+    router.push('/admin/utilizadores');
+}
+// -------------------------------
 
 const messages = ref([]);
 const saving = ref(false);
 const uploading = ref(false);
 const fileInput = ref(null);
-const form = reactive({ name: "", email: "" });
 
-// useFetch com destructuring do 'refresh' para atualizarmos após upload
+const form = reactive({ name: "", email: "", role: "" });
+
+// O fetch só será executado se o redirecionamento acima não ocorrer
 const { data: user, pending, error, refresh } = await useFetch(`${config.public.apiBase}/utilizadores/${usernameParam}`, {
   headers: { Authorization: `Bearer ${authStore.token}` },
   key: `edit-user-${usernameParam}`
 });
 
-// URL Reativo da Imagem (com cache busting para atualização imediata)
 const photoUrl = computed(() => {
     if(!user.value || !user.value.photo) return null;
-    // Adiciona timestamp para forçar o browser a recarregar a imagem
     return `${config.public.apiBase}/utilizadores/${usernameParam}/foto?v=${user.value.photo}&t=${Date.now()}`;
 });
 
@@ -259,6 +268,7 @@ watch(user, (newUser) => {
   if (newUser) {
     form.name = newUser.name;
     form.email = newUser.email;
+    form.role = newUser.role;
   }
 }, { immediate: true });
 
@@ -266,7 +276,6 @@ function removeMessage(index) {
   messages.value.splice(index, 1);
 }
 
-// --- LÓGICA DE UPLOAD (Admin a fazer upload para outro user) ---
 function triggerFileInput() {
     fileInput.value.click();
 }
@@ -284,19 +293,15 @@ async function onUploadPhoto(event) {
     messages.value = [];
 
     try {
-        // Usa a store de USERS (admin action) e não a auth store
         await usersStore.uploadUserPhoto(usernameParam, file);
-        
-        // Atualiza os dados locais (user.photo) para a imagem mudar na UI
         await refresh(); 
-
         messages.value.push({ type: "success", text: "Foto atualizada com sucesso!" });
     } catch (e) {
         console.error(e);
         messages.value.push({ type: "danger", text: "Erro ao atualizar a foto." });
     } finally {
         uploading.value = false;
-        event.target.value = null; // Reset input
+        event.target.value = null; 
     }
 }
 
@@ -310,31 +315,46 @@ function getInitials(name) {
     if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
     return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 }
-// ---------------------------------------------------------------
 
 async function onUpdateUser() {
   saving.value = true;
   messages.value = [];
 
   try {
-    await usersStore.updateUser({
-      username: usernameParam,
-      name: form.name,
-      email: form.email,
-    });
+    let successMsg = "";
+
+    // 1. Atualizar Perfil
+    if (form.name !== user.value.name || form.email !== user.value.email) {
+        await usersStore.updateUser({
+            username: usernameParam,
+            name: form.name,
+            email: form.email,
+        });
+        successMsg += "Perfil atualizado. ";
+    }
+
+    // 2. Atualizar Role
+    if (form.role !== user.value.role) {
+        await usersStore.changeRole(usernameParam, form.role);
+        successMsg += "Role alterada com sucesso. ";
+    }
+
+    if (successMsg === "") {
+        successMsg = "Não foram detetadas alterações.";
+    }
 
     messages.value.push({
       type: "success",
-      text: "Dados de texto atualizados com sucesso."
+      text: successMsg
     });
     
-    // Atualiza os dados visuais
     await refresh();
 
   } catch (e) {
+    console.error(e);
     messages.value.push({
       type: "danger",
-      text: "Erro ao atualizar. Verifique se o email é válido."
+      text: "Erro ao atualizar. Verifique os dados ou permissões."
     });
   } finally {
     saving.value = false;
@@ -345,9 +365,9 @@ async function onUpdateUser() {
 <style scoped>
 .object-fit-cover { object-fit: cover; }
 .input-group-text { background-color: transparent; }
-.form-control:focus { box-shadow: none; border-color: #dee2e6; }
+.form-control:focus, .form-select:focus { box-shadow: none; border-color: #dee2e6; }
 .input-group:focus-within { box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25); border-radius: 0.375rem; }
-.input-group:focus-within .form-control, .input-group:focus-within .input-group-text { border-color: #86b7fe; }
+.input-group:focus-within .form-control, .input-group:focus-within .input-group-text, .input-group:focus-within .form-select { border-color: #86b7fe; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

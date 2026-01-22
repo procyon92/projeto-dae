@@ -15,7 +15,8 @@ import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ActivityLogDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserCreateDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserDTO;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserImportDTO; // <--- NOVO IMPORT
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserRoleDTO; // <--- NOVO IMPORT
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserImportDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.ActivityLogBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.UserBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.ActivityLog;
@@ -264,14 +265,13 @@ public class UserService {
         return Response.status(Response.Status.NOT_FOUND).entity("Photo not found").build();
     }
 
-    // --- 9. IMPORTAÇÃO CSV (NOVO) ---
+    // --- 9. IMPORTAÇÃO CSV ---
     @POST
     @Path("/import")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @RolesAllowed({"Administrador"})
     public Response importUsers(MultipartFormDataInput input) {
         try {
-            // O frontend deve enviar o ficheiro com a key 'file'
             Map<String, List<InputPart>> uploadForm = input.getFormDataMap();
             List<InputPart> inputParts = uploadForm.get("file"); 
 
@@ -279,14 +279,11 @@ public class UserService {
                 return Response.status(Response.Status.BAD_REQUEST).entity("No file uploaded").build();
             }
 
-            // Assumimos que é apenas um ficheiro
             InputPart part = inputParts.get(0);
             InputStream inputStream = part.getBody(InputStream.class, null);
 
-            // Chamada ao Bean
             UserImportDTO result = userBean.importUsers(inputStream);
 
-            // Log de Atividade
             String adminUsername = securityContext.getUserPrincipal().getName();
             User admin = userBean.find(adminUsername);
             if (admin != null) {
@@ -300,6 +297,33 @@ public class UserService {
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity("Erro ao ler ficheiro: " + e.getMessage()).build();
         }
     }
+
+    // --- 10. ALTERAR ROLE DO UTILIZADOR ---
+    @PATCH
+    @Path("/{username}/role")
+    @RolesAllowed({"Administrador"})
+    public Response changeRole(@PathParam("username") String username, UserRoleDTO dto) 
+            throws MyEntityNotFoundException {
+        
+        // Validação defensiva: DTO vs PathParam
+        if (!username.equals(dto.getUsername())) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity("Inconsistência entre URL e Body").build();
+        }
+
+        // Executar a mudança
+        userBean.changeRole(username, dto.getRole());
+
+        // Log
+        User admin = userBean.find(securityContext.getUserPrincipal().getName());
+        if (admin != null) {
+            activityLogBean.create(admin, "ALTERACAO_ROLE", 
+                "Alterou a role de " + username + " para " + dto.getRole());
+        }
+
+        return Response.ok().build();
+    }
+    // -------------------------------------------------------------
 
     // --- UTILS ---
 

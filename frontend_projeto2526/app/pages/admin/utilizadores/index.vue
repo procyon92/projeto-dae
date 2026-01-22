@@ -127,7 +127,10 @@
                 </td>
 
                 <td class="text-end pe-4">
-                  <div class="btn-group">
+                  <div 
+                    v-if="user.username !== authStore.user?.username" 
+                    class="btn-group"
+                  >
                     <nuxt-link
                       :to="`/admin/utilizadores/${user.username}`"
                       class="btn btn-sm btn-outline-secondary border-0"
@@ -171,6 +174,14 @@
                       <i class="bi bi-trash"></i>
                     </button>
                   </div>
+                  
+                  <span 
+                    v-else 
+                    class="badge bg-light text-secondary border rounded-pill px-3 py-2"
+                    title="Este é o seu utilizador atual"
+                  >
+                    <i class="bi bi-person-circle me-1"></i> Você
+                  </span>
                 </td>
               </tr>
             </tbody>
@@ -215,8 +226,7 @@ onMounted(async () => {
   }
 
   try {
-    // Carrega a lista. Graças ao nosso DTO atualizado,
-    // cada user já traz o campo 'photo' se existir.
+    // Carrega a lista.
     await usersStore.fetchUsers();
   } catch (e) {
     console.error(e);
@@ -232,7 +242,7 @@ function getInitials(name) {
   if (!name) return "?";
   const parts = name.split(" ");
   if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-  return parts[0].charAt(0).toUpperCase(); // Apenas a primeira letra na tabela para poupar espaço
+  return parts[0].charAt(0).toUpperCase(); 
 }
 
 // Estilização das Roles

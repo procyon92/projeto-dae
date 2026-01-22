@@ -86,7 +86,7 @@ export const useUsersStore = defineStore("users", {
 
       try {
         await $fetch(`${api}/utilizadores/${username}/status`, {
-          method: "POST", 
+          method: "POST",
           headers: {
             Authorization: `Bearer ${authStore.token}`,
           },
@@ -95,7 +95,7 @@ export const useUsersStore = defineStore("users", {
         // Atualização Otimista
         const user = this.users.find((u) => u.username === username);
         if (user) {
-          user.active = !user.active; 
+          user.active = !user.active;
         }
       } catch (error) {
         console.error("Erro ao alterar estado:", error);
@@ -133,12 +133,12 @@ export const useUsersStore = defineStore("users", {
 
       try {
         const logs = await $fetch(`${api}/utilizadores/${username}/historico`, {
-          method: 'GET',
+          method: "GET",
           headers: {
             Authorization: `Bearer ${authStore.token}`,
           },
         });
-        return logs; 
+        return logs;
       } catch (error) {
         console.error(`Erro ao carregar histórico de ${username}:`, error);
         throw error;
@@ -150,57 +150,84 @@ export const useUsersStore = defineStore("users", {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
-      
+
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append("file", file);
 
       try {
         await $fetch(`${api}/utilizadores/${username}/foto`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${authStore.token}`,
-            // Nota: Não definir Content-Type manual com FormData!
           },
+          // Nota: Não definir Content-Type manual com FormData!
           body: formData,
         });
 
         await this.fetchUsers();
-
       } catch (error) {
         console.error(`Erro ao fazer upload da foto de ${username}:`, error);
         throw error;
       }
     },
 
-    // --- 8. IMPORTAÇÃO CSV (NOVO) ---
+    // 8. IMPORTAÇÃO CSV
     async importUsersCSV(file) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
 
       const formData = new FormData();
-      formData.append('file', file); // A chave 'file' deve corresponder ao esperado no Backend
+      formData.append("file", file);
 
       try {
-        // Esperamos receber um UserImportDTO como resposta
         const result = await $fetch(`${api}/utilizadores/import`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${authStore.token}`,
-            // O browser define automaticamente o boundary do multipart
           },
           body: formData,
         });
 
-        // É crucial atualizar a lista após importar novos users
         await this.fetchUsers();
-
-        return result; // Retorna o DTO (successCount, errorMessages) para o componente usar
+        return result;
       } catch (error) {
         console.error("Erro na importação CSV:", error);
         throw error;
       }
     },
+
+    // --- 9. MUDAR ROLE (NOVO - FASE 2, PASSO 5) ---
+    async changeRole(username, newRole) {
+      const authStore = useAuthStore();
+      const config = useRuntimeConfig();
+      const api = config.public.apiBase;
+
+      try {
+        // Enviar o UserRoleDTO como JSON
+        await $fetch(`${api}/utilizadores/${username}/role`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authStore.token}`,
+          },
+          body: { username: username, role: newRole },
+        });
+
+        // Atualização Local (Reatividade)
+        // Encontramos o utilizador na lista em memória e atualizamos a role
+        const index = this.users.findIndex((u) => u.username === username);
+        if (index !== -1) {
+          // Criamos um novo objeto com os dados antigos + nova role
+          // Isto dispara a atualização da UI no Vue
+          this.users[index] = { ...this.users[index], role: newRole };
+        }
+      } catch (error) {
+        console.error(`Erro ao alterar role de ${username}:`, error);
+        throw error;
+      }
+    },
+    // ----------------------------------------------
 
     getUserByUsername(username) {
       return this.users.find((u) => u.username === username);
@@ -209,14 +236,14 @@ export const useUsersStore = defineStore("users", {
 
   getters: {
     activeUsers: (state) => state.users.filter((u) => u.active),
-    
+
     getUserPhotoUrl: (state) => (username) => {
-        const config = useRuntimeConfig();
-        const user = state.users.find(u => u.username === username);
-        if (user && user.photo) {
-            return `${config.public.apiBase}/utilizadores/${username}/foto?v=${user.photo}`;
-        }
-        return null; 
-    }
+      const config = useRuntimeConfig();
+      const user = state.users.find((u) => u.username === username);
+      if (user && user.photo) {
+        return `${config.public.apiBase}/utilizadores/${username}/foto?v=${user.photo}`;
+      }
+      return null;
+    },
   },
 });
