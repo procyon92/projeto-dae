@@ -57,7 +57,7 @@
               configuração de permissões. Consulte os registos de atividade e 
               mantenha a segurança da plataforma.
             </p>
-            <nuxt-link to="/admin/users" class="btn btn-outline-light mt-3">
+            <nuxt-link to="/admin/utilizadores" class="btn btn-outline-light mt-3">
               Gerir Utilizadores
             </nuxt-link>
           </div>
