@@ -53,7 +53,7 @@
           <table class="table table-hover align-middle mb-0">
             <thead class="bg-light text-muted small text-uppercase">
               <tr>
-                <th class="ps-4" style="width: 50px;">#</th> <th>Identificação</th>
+                <th class="ps-4" style="width: 60px;">#</th> <th>Identificação</th>
                 <th>Contacto</th>
                 <th>Papel</th>
                 <th>Estado</th>
@@ -64,8 +64,19 @@
               <tr v-for="user in usersStore.users" :key="user.username">
                 
                 <td class="ps-4">
-                  <div class="avatar-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center rounded-circle">
-                    {{ user.name.charAt(0).toUpperCase() }}
+                  <img 
+                    v-if="user.photo"
+                    :src="usersStore.getUserPhotoUrl(user.username)"
+                    class="rounded-circle object-fit-cover border"
+                    style="width: 35px; height: 35px;"
+                    alt="Avatar"
+                    @error="(e) => e.target.style.display = 'none'" 
+                  >
+                  <div 
+                    v-else
+                    class="avatar-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center rounded-circle"
+                  >
+                    {{ getInitials(user.name) }}
                   </div>
                 </td>
 
@@ -147,10 +158,8 @@
 import { useUsersStore } from "~/stores/users-store";
 import { useAuthStore } from "~/stores/auth-store";
 
-// Middleware para proteger a rota
 definePageMeta({
   middleware: "auth",
-  // Opcional: Se tiveres layout 'admin', usa: layout: 'admin'
 });
 
 useHead({ title: 'Gestão de Utilizadores' });
@@ -164,7 +173,6 @@ const messageType = ref("info");
 const loading = ref(true);
 
 onMounted(async () => {
-  // Verificação extra de segurança no cliente
   if (!authStore.isAdmin) {
     message.value = "Acesso restrito a Administradores.";
     messageType.value = "danger";
@@ -173,7 +181,8 @@ onMounted(async () => {
   }
 
   try {
-    // Nota: O fetchUsers deve vir do teu users-store.js (que chama o JAX-RS)
+    // Carrega a lista. Graças ao nosso DTO atualizado, 
+    // cada user já traz o campo 'photo' se existir.
     await usersStore.fetchUsers();
   } catch (e) {
     console.error(e);
@@ -184,20 +193,25 @@ onMounted(async () => {
   }
 });
 
+// Helper para Iniciais
+function getInitials(name) {
+    if (!name) return "?";
+    const parts = name.split(" ");
+    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+    return parts[0].charAt(0).toUpperCase(); // Apenas a primeira letra na tabela para poupar espaço
+}
+
 // Estilização das Roles
 function getRoleBadgeClass(role) {
-  // Normalizar para lidar com maiúsculas/minúsculas do Backend
   const r = role ? role.toLowerCase() : '';
-  
   if (r.includes('admin')) return "badge rounded-pill bg-primary bg-gradient";
-  if (r.includes('respons')) return "badge rounded-pill bg-warning text-dark"; // Responsável
-  return "badge rounded-pill bg-secondary"; // Colaborador/Padrão
+  if (r.includes('respons')) return "badge rounded-pill bg-warning text-dark"; 
+  return "badge rounded-pill bg-secondary"; 
 }
 
 async function toggleStatus(user) {
   try {
     await usersStore.toggleUserStatus(user.username);
-    // Feedback visual rápido
     showFeedback(`Estado de ${user.username} atualizado.`, "success");
   } catch (e) {
     showFeedback("Erro ao atualizar estado.", "danger");
@@ -213,11 +227,10 @@ async function deleteUser(user) {
     await usersStore.deleteUser(user.username);
     showFeedback(`Utilizador removido com sucesso.`, "success");
   } catch (e) {
-    showFeedback("Erro ao remover utilizador. Verifique se tem publicações associadas.", "danger");
+    showFeedback("Erro ao remover utilizador.", "danger");
   }
 }
 
-// Helper para mostrar mensagens temporárias
 function showFeedback(msg, type) {
   message.value = msg;
   messageType.value = type;
@@ -226,14 +239,16 @@ function showFeedback(msg, type) {
 </script>
 
 <style scoped>
-/* Estilo para o círculo de Avatar (Iniciais) */
 .avatar-circle {
   width: 35px;
   height: 35px;
   font-size: 0.9rem;
 }
 
-/* Transição de Fade para Alertas */
+.object-fit-cover {
+  object-fit: cover;
+}
+
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.5s ease;

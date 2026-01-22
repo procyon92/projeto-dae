@@ -1,13 +1,17 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 
+import jakarta.annotation.security.PermitAll; // <--- Importante
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
-import jakarta.inject.Inject; // Importante para injetar o ActivityLogBean
+import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
+import org.jboss.resteasy.plugins.providers.multipart.InputPart;
+import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ActivityLogDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserCreateDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserDTO;
@@ -19,12 +23,16 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExists
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
+import java.util.Map;
 
 @Path("/utilizadores")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-@Authenticated
+@Authenticated // Protege a classe toda por defeito
 public class UserService {
 
     @EJB
@@ -80,7 +88,6 @@ public class UserService {
     @Path("/{username}/historico")
     @RolesAllowed({"Administrador"})
     public Response getUserHistorico(@PathParam("username") String username) {
-        // Verifica se o user existe antes de buscar logs
         if (userBean.find(username) == null) {
             return Response.status(Response.Status.NOT_FOUND).entity("Utilizador não encontrado").build();
         }
@@ -88,8 +95,6 @@ public class UserService {
         List<ActivityLog> logs = activityLogBean.getUserLogs(username);
         return Response.ok(ActivityLogDTO.from(logs)).build();
     }
-
-    // ------------------------------------
 
     // 3. CREATE
     @POST
@@ -103,7 +108,6 @@ public class UserService {
             userDTO.getRole()
         );
 
-        // LOG: Ação do Administrador
         User admin = userBean.find(securityContext.getUserPrincipal().getName());
         if (admin != null) {
             activityLogBean.create(admin, "CRIACAO_USER", "Criou o utilizador: " + userDTO.getUsername());
@@ -133,7 +137,6 @@ public class UserService {
             userDTO.getEmail()
         );
 
-        // LOG: Depende de quem fez a alteração
         User actor = userBean.find(authenticatedUser);
         if (actor != null) {
             String msg = authenticatedUser.equals(username) 
@@ -153,9 +156,8 @@ public class UserService {
     public Response toggleUserStatus(@PathParam("username") String username)
             throws MyEntityNotFoundException {
 
-        userBean.toggleActive(username); // Supondo que este método retorna void
+        userBean.toggleActive(username);
 
-        // LOG: Ação do Administrador
         User admin = userBean.find(securityContext.getUserPrincipal().getName());
         if (admin != null) {
             activityLogBean.create(admin, "ALTERACAO_ESTADO", "Alterou o estado (Ativo/Inativo) de: " + username);
@@ -184,22 +186,94 @@ public class UserService {
         User userToDelete = userBean.findOrFail(username);
         String adminUsername = securityContext.getUserPrincipal().getName();
 
-        // Regra de Ouro: Nunca apagar o próprio administrador logado
         if (adminUsername.equals(username)) {
             return Response.status(Response.Status.CONFLICT)
                     .entity("Não pode apagar a sua própria conta.").build();
         }
 
-        // LOG: Temos de registar na conta do ADMIN que ele apagou alguém.
-        // Não podemos registar na conta do user apagado porque ele vai deixar de existir.
         User admin = userBean.find(adminUsername);
         
-        userBean.remove(username); // Remove o utilizador e os seus logs (cascade)
+        userBean.remove(username);
 
         if (admin != null) {
             activityLogBean.create(admin, "REMOCAO_USER", "Apagou o utilizador: " + username);
         }
 
         return Response.ok().entity("User deleted").build();
+    }
+
+    // --- 8. FOTOS DE PERFIL (IMPLEMENTAÇÃO COMPLETA) ---
+
+    // POST -> Mantém-se autenticado e restrito (Só o user ou admin podem mudar)
+    @POST
+    @Path("/{username}/foto")
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
+    public Response uploadPhoto(@PathParam("username") String username, MultipartFormDataInput input) 
+            throws IOException, MyEntityNotFoundException {
+        
+        String authenticatedUser = securityContext.getUserPrincipal().getName();
+        if (!securityContext.isUserInRole("Administrador") && !authenticatedUser.equals(username)) {
+            return Response.status(Response.Status.FORBIDDEN).build();
+        }
+
+        Map<String, List<InputPart>> uploadForm = input.getFormDataMap();
+        List<InputPart> inputParts = uploadForm.get("file"); 
+
+        if (inputParts == null || inputParts.isEmpty()) {
+            return Response.status(Response.Status.BAD_REQUEST).entity("No file uploaded").build();
+        }
+
+        for (InputPart inputPart : inputParts) {
+            try {
+                MultivaluedMap<String, String> header = inputPart.getHeaders();
+                String filename = getFileName(header);
+                InputStream inputStream = inputPart.getBody(InputStream.class, null);
+
+                userBean.uploadPhoto(username, filename, inputStream);
+
+                User actor = userBean.find(authenticatedUser);
+                activityLogBean.create(actor, "UPLOAD_FOTO", "Atualizou a foto de perfil de: " + username);
+
+                return Response.ok("Upload success").build();
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity("Error uploading file").build();
+            }
+        }
+        
+        return Response.status(Response.Status.BAD_REQUEST).build();
+    }
+
+    // GET -> ALTERADO PARA PÚBLICO (@PermitAll)
+    // Isto resolve o erro OpaqueResponseBlocking no browser
+    @GET
+    @Path("/{username}/foto")
+    @Produces(MediaType.APPLICATION_OCTET_STREAM)
+    @PermitAll // <--- Permite acesso sem token (essencial para <img src="...">)
+    public Response downloadPhoto(@PathParam("username") String username) throws MyEntityNotFoundException {
+        
+        File file = userBean.getPhoto(username);
+        
+        if (file != null) {
+            String filename = file.getName();
+            return Response.ok(file)
+                    .header("Content-Disposition", "inline; filename=\"" + filename + "\"")
+                    .build();
+        }
+        
+        return Response.status(Response.Status.NOT_FOUND).entity("Photo not found").build();
+    }
+
+    private String getFileName(MultivaluedMap<String, String> header) {
+        String[] contentDisposition = header.getFirst("Content-Disposition").split(";");
+        for (String filename : contentDisposition) {
+            if ((filename.trim().startsWith("filename"))) {
+                String[] name = filename.split("=");
+                return name[1].trim().replaceAll("\"", "");
+            }
+        }
+        return "unknown";
     }
 }

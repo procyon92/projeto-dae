@@ -1,6 +1,5 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
 
-import jakarta.ejb.EJB;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -15,6 +14,12 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExists
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Hasher;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -32,7 +37,7 @@ public class UserBean {
 
     private static final Logger logger = Logger.getLogger("UserBean");
 
-    // 1. Create Genérico (Mantido igual)
+    // --- Create Genérico ---
     public void create(String username, String password, String name, String email, String role)
             throws MyEntityExistsException {
 
@@ -60,12 +65,11 @@ public class UserBean {
         em.persist(user);
     }
 
-    // 2. Find (Simples)
+    // --- Finders ---
     public User find(String username) {
         return em.find(User.class, username);
     }
 
-    // 3. FindOrFail
     public User findOrFail(String username) throws MyEntityNotFoundException {
         User user = em.find(User.class, username);
         if (user == null) {
@@ -74,12 +78,10 @@ public class UserBean {
         return user;
     }
 
-    // 4. FindAll
     public List<User> findAll() {
         return em.createQuery("SELECT u FROM User u ORDER BY u.name", User.class).getResultList();
     }
 
-    // 4.1 FindAll com Filtro
     public List<User> findAll(String role) {
         if (role == null || role.isEmpty()) {
             return findAll();
@@ -94,9 +96,8 @@ public class UserBean {
                 .getResultList();
     }
 
-    // --- MÉTODOS DE ATUALIZAÇÃO REFATORIZADOS ---
+    // --- Atualizações ---
 
-    // 5. UpdateUser: Apenas dados de perfil (sem password)
     public void updateUser(String username, String name, String email)
             throws MyEntityNotFoundException {
 
@@ -107,7 +108,6 @@ public class UserBean {
         user.setEmail(email);
     }
 
-    // 6. UpdatePassword: Apenas segurança (Troca manual quando logado)
     public void updatePassword(String username, String oldPassword, String newPassword)
             throws MyEntityNotFoundException {
 
@@ -121,33 +121,26 @@ public class UserBean {
         user.setPassword(Hasher.hash(newPassword));
     }
 
-    // 7. Toggle Active (Soft Delete)
     public void toggleActive(String username) throws MyEntityNotFoundException {
         User user = findOrFail(username);
         em.lock(user, LockModeType.OPTIMISTIC);
         user.setActive(!user.isActive());
     }
 
-    // --- NOVO: LÓGICA DE RECUPERAÇÃO DE PASSWORD (FORGOT PASSWORD) ---
+    // --- Recuperação de Password ---
 
     public void sendPasswordResetToken(String email) throws MyEntityNotFoundException {
         try {
-            // Usa a NamedQuery definida na entidade User
             User user = em.createNamedQuery("findUserByEmail", User.class)
                     .setParameter("email", email)
                     .getSingleResult();
 
-            // Lock Otimista para garantir consistência
             em.lock(user, LockModeType.OPTIMISTIC);
 
-            // 1. Gerar Token (UUID) e Data de Expiração (1 hora)
             String token = UUID.randomUUID().toString();
             user.setResetToken(token);
-            // 3600 segundos * 1000 milissegundos
             user.setResetTokenExpiry(new Date(System.currentTimeMillis() + 3600 * 1000));
 
-            // 2. Enviar Email
-            // Assume-se que o Frontend corre na porta 3000
             String link = "http://localhost:3000/auth/reset-password?token=" + token;
 
             emailBean.send(user.getEmail(), "Recuperacao de Password",
@@ -159,13 +152,11 @@ public class UserBean {
                             "Se não pediu isto, ignore este email.");
 
         } catch (NoResultException e) {
-            // Se o email não existir, lançamos a exceção para o AuthService tratar
             throw new MyEntityNotFoundException("User not found with email: " + email);
         }
     }
 
     public void resetPassword(String token, String newPassword) throws MyEntityNotFoundException {
-        // LOG DE DEBUG PARA VER O QUE CHEGA
         logger.info("Tentativa de reset com token: " + token);
 
         try {
@@ -173,33 +164,96 @@ public class UserBean {
                     .setParameter("token", token)
                     .getSingleResult();
 
-            logger.info("Utilizador encontrado: " + user.getUsername());
-
-            // 1. Validar Expiração
             if (user.getResetTokenExpiry() == null || user.getResetTokenExpiry().before(new Date())) {
-                logger.warning("Token expirado para user: " + user.getUsername());
                 throw new IllegalArgumentException("O token de recuperação expirou ou é inválido.");
             }
 
-            // 2. Atualizar Password
             em.lock(user, LockModeType.OPTIMISTIC);
             user.setPassword(Hasher.hash(newPassword));
-
-            // 3. Consumir o token
             user.setResetToken(null);
             user.setResetTokenExpiry(null);
 
-            logger.info("Password alterada com sucesso para: " + user.getUsername());
-
         } catch (NoResultException e) {
-            logger.severe("ERRO CRÍTICO: Token não encontrado na BD: " + token);
             throw new MyEntityNotFoundException("Token inválido ou utilizador não encontrado.");
         }
     }
 
-    // -----------------------------------------------------------------
+    // --- FUNCIONALIDADE DE FOTOS DE PERFIL (NOVO) ---
 
-    // --- AUXILIARES ---
+    private String getPhotoFolderPath() {
+        // 1. Tenta ler Variável de Ambiente do Docker (CORREÇÃO: usar getenv para variáveis de ambiente)
+        String env = System.getenv("PHOTOS_DIR");
+        if (env != null && !env.trim().isEmpty()) {
+            return env;
+        }
+
+        // 2. Tenta ler Propriedade de Sistema (Fallback para -DPHOTOS_DIR)
+        String prop = System.getProperty("PHOTOS_DIR");
+        if (prop != null && !prop.trim().isEmpty()) {
+            return prop;
+        }
+
+        // 3. Fallback final: Pasta 'photos' dentro da pasta de dados do servidor
+        String dataDir = System.getProperty("jboss.server.data.dir");
+        return dataDir + File.separator + "photos";
+    }
+
+    public void uploadPhoto(String username, String filename, InputStream content) 
+            throws MyEntityNotFoundException, IOException {
+        
+        User user = findOrFail(username);
+        
+        String folderPath = getPhotoFolderPath();
+        File folder = new File(folderPath);
+        if (!folder.exists()) {
+            folder.mkdirs(); // Cria a diretoria se não existir
+        }
+
+        // --- CORREÇÃO: SANITIZAR O NOME DO FICHEIRO ---
+        // 1. Garante que só temos o nome do ficheiro (remove paths absolutos de browsers antigos)
+        filename = Paths.get(filename).getFileName().toString();
+        // 2. Substitui caracteres problemáticos por underscore
+        String safeFilename = filename.replaceAll("[^a-zA-Z0-9\\.\\-]", "_");
+        // ----------------------------------------------
+
+        // 3. Apagar foto antiga se existir
+        if (user.getPhoto() != null && !user.getPhoto().isEmpty()) {
+            File oldFile = new File(folderPath + File.separator + user.getPhoto());
+            if (oldFile.exists()) {
+                oldFile.delete();
+            }
+        }
+
+        // 4. Criar nome único usando o safeFilename
+        String uniqueFilename = username + "_" + System.currentTimeMillis() + "_" + safeFilename;
+        String filePath = folderPath + File.separator + uniqueFilename;
+
+        // 5. Gravar ficheiro no disco
+        Files.copy(content, Paths.get(filePath), StandardCopyOption.REPLACE_EXISTING);
+
+        // 6. Atualizar BD
+        em.lock(user, LockModeType.OPTIMISTIC);
+        user.setPhoto(uniqueFilename);
+        
+        logger.info("Foto atualizada para o user " + username + ": " + uniqueFilename);
+    }
+
+    public File getPhoto(String username) throws MyEntityNotFoundException {
+        User user = findOrFail(username);
+        
+        if (user.getPhoto() == null || user.getPhoto().isEmpty()) {
+            return null; // User não tem foto
+        }
+
+        String folderPath = getPhotoFolderPath();
+        File file = new File(folderPath + File.separator + user.getPhoto());
+        
+        return file.exists() ? file : null;
+    }
+
+    // ------------------------------------------------
+
+    // --- Auxiliares e Auth ---
 
     private boolean exists(String username) {
         Long count = em.createQuery(
@@ -222,7 +276,6 @@ public class UserBean {
         }
     }
 
-    // 8. Autenticação (Usado no Login)
     public User authenticate(String username, String password) {
         User user = find(username);
         if (user != null &&
@@ -238,14 +291,13 @@ public class UserBean {
         em.remove(user);
     }
 
-    // Permite verificar se o user está ativo sem carregar a entidade toda
     public boolean isUserActive(String username) {
         try {
             return em.createQuery("SELECT u.active FROM User u WHERE u.username = :username", Boolean.class)
                     .setParameter("username", username)
                     .getSingleResult();
         } catch (NoResultException e) {
-            return false; // Se não existe, não está ativo
+            return false;
         }
     }
-}
+}   

@@ -4,28 +4,19 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import java.io.Serializable;
-import java.util.Date; // Necessário para o Expiry
+import java.util.Date;
 import java.util.Objects;
 
 @Entity
 @Table(name = "users", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"email"})
+        @UniqueConstraint(columnNames = { "email" })
 })
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "user_type")
 @NamedQueries({
-    @NamedQuery(
-        name = "getAllUsers", 
-        query = "SELECT u FROM User u ORDER BY u.name"
-    ),
-    @NamedQuery(
-        name = "findUserByEmail", 
-        query = "SELECT u FROM User u WHERE u.email = :email"
-    ),
-    @NamedQuery(
-        name = "findUserByResetToken", 
-        query = "SELECT u FROM User u WHERE u.resetToken = :token"
-    )
+        @NamedQuery(name = "getAllUsers", query = "SELECT u FROM User u ORDER BY u.name"),
+        @NamedQuery(name = "findUserByEmail", query = "SELECT u FROM User u WHERE u.email = :email"),
+        @NamedQuery(name = "findUserByResetToken", query = "SELECT u FROM User u WHERE u.resetToken = :token")
 })
 public abstract class User implements Serializable {
 
@@ -43,7 +34,7 @@ public abstract class User implements Serializable {
     private String email;
 
     @Column(name = "is_active", nullable = false)
-    private boolean active = true; 
+    private boolean active = true;
 
     // --- NOVOS CAMPOS PARA RECUPERAÇÃO DE PASSWORD ---
     @Column(name = "reset_token")
@@ -53,6 +44,12 @@ public abstract class User implements Serializable {
     @Column(name = "reset_token_expiry")
     private Date resetTokenExpiry;
     // -------------------------------------------------
+
+    // --- NOVO CAMPO PARA FOTO DE PERFIL (Funcionalidade Extra) ---
+    // Guarda apenas o nome do ficheiro (ex: "joao_123456.png")
+    @Column(name = "photo")
+    private String photo;
+    // -------------------------------------------------------------
 
     @Version
     private long version;
@@ -65,7 +62,7 @@ public abstract class User implements Serializable {
         this.password = password;
         this.name = name;
         this.email = email;
-        this.active = true; 
+        this.active = true;
     }
 
     // --- Getters e Setters Existentes ---
@@ -118,7 +115,7 @@ public abstract class User implements Serializable {
         this.version = version;
     }
 
-    // --- Novos Getters e Setters ---
+    // --- Getters e Setters para Recuperação de Password ---
 
     public String getResetToken() {
         return resetToken;
@@ -136,12 +133,26 @@ public abstract class User implements Serializable {
         this.resetTokenExpiry = resetTokenExpiry;
     }
 
+    // --- Getters e Setters para Foto de Perfil ---
+
+    public String getPhoto() {
+        return photo;
+    }
+
+    public void setPhoto(String photo) {
+        this.photo = photo;
+    }
+
+    // ---------------------------------------------
+
     // --- HashCode e Equals ---
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (this == o)
+            return true;
+        if (o == null || getClass() != o.getClass())
+            return false;
         User user = (User) o;
         return Objects.equals(username, user.username);
     }

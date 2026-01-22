@@ -10,8 +10,8 @@ public class ResponsavelDTO extends UserDTO {
         super();
     }
 
-    public ResponsavelDTO(String username, String name, String email, boolean active) {
-        super(username, name, email, "Responsavel", active);
+    public ResponsavelDTO(String username, String name, String email, boolean active, String photo) {
+        super(username, name, email, "Responsavel", active, photo);
     }
 
     public static ResponsavelDTO from(Responsavel responsavel) {
@@ -19,8 +19,8 @@ public class ResponsavelDTO extends UserDTO {
                 responsavel.getUsername(),
                 responsavel.getName(),
                 responsavel.getEmail(),
-                responsavel.isActive()
-        );
+                responsavel.isActive(),
+                responsavel.getPhoto());
     }
 
     public static List<ResponsavelDTO> fromList(List<Responsavel> responsaveis) {

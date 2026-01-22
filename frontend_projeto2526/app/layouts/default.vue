@@ -97,10 +97,20 @@
                   </small>
                 </div>
                 
-                <div class="avatar-circle bg-white text-primary fw-bold d-flex align-items-center justify-content-center rounded-circle shadow-sm">
+                <img 
+                   v-if="authStore.userPhotoUrl"
+                   :src="authStore.userPhotoUrl" 
+                   class="avatar-circle rounded-circle object-fit-cover bg-white shadow-sm"
+                   alt="Avatar"
+                >
+                
+                <div 
+                   v-else
+                   class="avatar-circle bg-white text-primary fw-bold d-flex align-items-center justify-content-center rounded-circle shadow-sm"
+                >
                   {{ getInitials(authStore.user?.name) }}
                 </div>
-              </a>
+                </a>
 
               <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2 rounded-3 animate-slide-in p-2">
                 <li class="px-2 py-1 d-lg-none">
@@ -163,7 +173,7 @@ import { useAuthStore } from "~/stores/auth-store";
 const router = useRouter();
 const authStore = useAuthStore();
 
-// Helper para iniciais (Ex: "João Silva" -> "JS")
+// Helper para iniciais
 function getInitials(name) {
   if (!name) return "U";
   const parts = name.split(" ");
@@ -192,7 +202,12 @@ function logout() {
   width: 38px;
   height: 38px;
   font-size: 0.9rem;
-  border: 2px solid rgba(255,255,255, 0.2);
+  border: 2px solid rgba(255,255,255, 0.4); /* Aumentei ligeiramente a opacidade da borda */
+}
+
+/* Classe utilitária para imagens não ficarem distorcidas */
+.object-fit-cover {
+  object-fit: cover;
 }
 
 /* Estado Ativo dos Links */
@@ -201,7 +216,6 @@ function logout() {
   position: relative;
 }
 
-/* Pequeno "underline" no item ativo (opcional, dá um toque moderno) */
 .navbar-dark .navbar-nav .nav-link.active::after {
   content: '';
   position: absolute;
@@ -230,7 +244,6 @@ function logout() {
   }
 }
 
-/* Hover nos itens do dropdown */
 .dropdown-item:active, .dropdown-item:focus {
     background-color: var(--bs-primary);
     color: white;

@@ -11,9 +11,9 @@ public class UserCreateDTO extends UserDTO {
     public UserCreateDTO() {
     }
 
-    public UserCreateDTO(String username, String password, String name, String email, String role) {
+    public UserCreateDTO(String username, String password, String name, String email, String role, String photo) {
         // Passamos 'true' no active por defeito na criação, ou ajustas conforme lógica
-        super(username, name, email, role, true); 
+        super(username, name, email, role, true, photo); 
         this.password = password;
     }
 

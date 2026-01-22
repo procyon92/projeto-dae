@@ -44,12 +44,57 @@
               </div>
               <div>
                 <h5 class="mb-0 fw-bold">Dados da Conta</h5>
-                <small class="text-white-50">Campos marcados com cadeado são apenas de leitura</small>
+                <small class="text-white-50">Edição administrativa</small>
               </div>
             </div>
           </div>
 
           <div class="card-body p-4 p-md-5">
+
+            <div class="d-flex align-items-center mb-5 pb-4 border-bottom">
+                <div class="position-relative me-4">
+                    <img
+                        v-if="user.photo"
+                        :src="photoUrl"
+                        class="rounded-circle object-fit-cover shadow-sm"
+                        style="width: 100px; height: 100px"
+                        alt="Foto"
+                        @error="handleImageError"
+                    />
+                    <div
+                        v-else
+                        class="bg-light rounded-circle d-flex align-items-center justify-content-center text-primary fw-bold fs-2 shadow-sm"
+                        style="width: 100px; height: 100px"
+                    >
+                        {{ getInitials(user.name) }}
+                    </div>
+
+                    <button 
+                        class="btn btn-sm btn-primary rounded-circle position-absolute bottom-0 end-0 border-white border-2 shadow"
+                        style="width: 32px; height: 32px; padding: 0;"
+                        @click="triggerFileInput"
+                        title="Alterar foto deste utilizador"
+                        type="button"
+                    >
+                        <i class="bi bi-camera-fill small"></i>
+                    </button>
+                    
+                    <input 
+                        type="file" 
+                        ref="fileInput" 
+                        class="d-none" 
+                        accept="image/png, image/jpeg" 
+                        @change="onUploadPhoto"
+                    >
+                </div>
+                <div>
+                    <h5 class="fw-bold mb-1">{{ user.name }}</h5>
+                    <p class="text-muted small mb-0">
+                        Alterar a foto de perfil do utilizador. <br>
+                        <span class="text-info fst-italic" v-if="uploading">A carregar nova foto...</span>
+                    </p>
+                </div>
+            </div>
             <form @submit.prevent="onUpdateUser">
               
               <h6 class="text-uppercase text-muted small fw-bold mb-3 border-bottom pb-2">
@@ -184,26 +229,32 @@ const authStore = useAuthStore();
 const usersStore = useUsersStore();
 const config = useRuntimeConfig();
 
-// Redireciona se não for admin
 if (!authStore.isAdmin) {
   router.push("/");
 }
 
-// O Nuxt agrupa parametros dinâmicos. Dependendo da estrutura da pasta:
-// Se pages/admin/utilizadores/[username]/editar.vue -> route.params.username
+// Obtém o username do parametro da rota (ex: /admin/utilizadores/joao/editar)
 const usernameParam = route.params.username;
 
 const messages = ref([]);
 const saving = ref(false);
+const uploading = ref(false);
+const fileInput = ref(null);
 const form = reactive({ name: "", email: "" });
 
-// Fetch dos dados iniciais
-const { data: user, pending, error } = await useFetch(`${config.public.apiBase}/utilizadores/${usernameParam}`, {
+// useFetch com destructuring do 'refresh' para atualizarmos após upload
+const { data: user, pending, error, refresh } = await useFetch(`${config.public.apiBase}/utilizadores/${usernameParam}`, {
   headers: { Authorization: `Bearer ${authStore.token}` },
   key: `edit-user-${usernameParam}`
 });
 
-// Preencher formulário
+// URL Reativo da Imagem (com cache busting para atualização imediata)
+const photoUrl = computed(() => {
+    if(!user.value || !user.value.photo) return null;
+    // Adiciona timestamp para forçar o browser a recarregar a imagem
+    return `${config.public.apiBase}/utilizadores/${usernameParam}/foto?v=${user.value.photo}&t=${Date.now()}`;
+});
+
 watch(user, (newUser) => {
   if (newUser) {
     form.name = newUser.name;
@@ -214,6 +265,52 @@ watch(user, (newUser) => {
 function removeMessage(index) {
   messages.value.splice(index, 1);
 }
+
+// --- LÓGICA DE UPLOAD (Admin a fazer upload para outro user) ---
+function triggerFileInput() {
+    fileInput.value.click();
+}
+
+async function onUploadPhoto(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+        messages.value.push({ type: "danger", text: "A imagem é demasiado grande (Máx 2MB)." });
+        return;
+    }
+
+    uploading.value = true;
+    messages.value = [];
+
+    try {
+        // Usa a store de USERS (admin action) e não a auth store
+        await usersStore.uploadUserPhoto(usernameParam, file);
+        
+        // Atualiza os dados locais (user.photo) para a imagem mudar na UI
+        await refresh(); 
+
+        messages.value.push({ type: "success", text: "Foto atualizada com sucesso!" });
+    } catch (e) {
+        console.error(e);
+        messages.value.push({ type: "danger", text: "Erro ao atualizar a foto." });
+    } finally {
+        uploading.value = false;
+        event.target.value = null; // Reset input
+    }
+}
+
+function handleImageError(e) {
+    e.target.style.display = 'none';
+}
+
+function getInitials(name) {
+    if (!name) return "?";
+    const parts = name.split(" ");
+    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+}
+// ---------------------------------------------------------------
 
 async function onUpdateUser() {
   saving.value = true;
@@ -228,11 +325,11 @@ async function onUpdateUser() {
 
     messages.value.push({
       type: "success",
-      text: "Utilizador atualizado com sucesso."
+      text: "Dados de texto atualizados com sucesso."
     });
     
-    // Opcional: Voltar para a lista automaticamente
-    // setTimeout(() => router.push('/admin/utilizadores'), 1500);
+    // Atualiza os dados visuais
+    await refresh();
 
   } catch (e) {
     messages.value.push({
@@ -246,13 +343,11 @@ async function onUpdateUser() {
 </script>
 
 <style scoped>
-/* Reutilização dos estilos de input "Clean" */
+.object-fit-cover { object-fit: cover; }
 .input-group-text { background-color: transparent; }
 .form-control:focus { box-shadow: none; border-color: #dee2e6; }
 .input-group:focus-within { box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25); border-radius: 0.375rem; }
 .input-group:focus-within .form-control, .input-group:focus-within .input-group-text { border-color: #86b7fe; }
-
-/* Transições */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>
