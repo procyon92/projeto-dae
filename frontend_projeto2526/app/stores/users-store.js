@@ -126,7 +126,6 @@ export const useUsersStore = defineStore("users", {
     },
 
     // 6. HISTÓRICO DE UTILIZADOR (GET /api/utilizadores/{username}/historico)
-    // --- NOVO MÉTODO PARA O ADMIN CONSULTAR HISTÓRICO ---
     async fetchUserHistory(username) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
@@ -139,9 +138,38 @@ export const useUsersStore = defineStore("users", {
             Authorization: `Bearer ${authStore.token}`,
           },
         });
-        return logs; // Retorna array de ActivityLogDTO
+        return logs; 
       } catch (error) {
         console.error(`Erro ao carregar histórico de ${username}:`, error);
+        throw error;
+      }
+    },
+
+    // --- 7. UPLOAD FOTO (ADMIN) ---
+    async uploadUserPhoto(username, file) {
+      const authStore = useAuthStore();
+      const config = useRuntimeConfig();
+      const api = config.public.apiBase;
+      
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        await $fetch(`${api}/utilizadores/${username}/foto`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${authStore.token}`,
+            // Nota: Não definir Content-Type manual com FormData!
+          },
+          body: formData,
+        });
+
+        // Recarrega a lista para atualizar o nome do ficheiro no DTO do user
+        // Isto garante que a tabela de users mostra a nova foto/ícone imediatamente
+        await this.fetchUsers();
+
+      } catch (error) {
+        console.error(`Erro ao fazer upload da foto de ${username}:`, error);
         throw error;
       }
     },
@@ -153,5 +181,15 @@ export const useUsersStore = defineStore("users", {
 
   getters: {
     activeUsers: (state) => state.users.filter((u) => u.active),
+    
+    // Helper para obter URL da foto de qualquer user da lista
+    getUserPhotoUrl: (state) => (username) => {
+        const config = useRuntimeConfig();
+        const user = state.users.find(u => u.username === username);
+        if (user && user.photo) {
+            return `${config.public.apiBase}/utilizadores/${username}/foto?v=${user.photo}`;
+        }
+        return null; 
+    }
   },
 });
