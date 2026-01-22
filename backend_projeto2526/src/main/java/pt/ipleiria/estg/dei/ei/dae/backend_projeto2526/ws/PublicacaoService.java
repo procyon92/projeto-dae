@@ -3,11 +3,13 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
 import jakarta.inject.Inject; // <--- Importante para o ActivityLogBean
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
+import jakarta.persistence.OptimisticLockException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ActivityLogDTO; // <--- Importante
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
@@ -77,7 +79,7 @@ public class PublicacaoService {
                 0.0, p.getVersion(), p.getResumo(), p.getPalavrasChave(), p.getAreaCientifica()
         );
 
-        detailDTO.setAutores(p.getAutores().stream().map(a -> a.getName()).collect(Collectors.toList()));
+        detailDTO.setAutores(p.getAutores().stream().map(a -> a.getUsername()).collect(Collectors.toList()));
         detailDTO.setTags(p.getTags().stream().map(t -> t.getNome()).collect(Collectors.toList()));
         detailDTO.setComentarios(p.getComentarios().stream().map(c -> c.getTexto()).collect(Collectors.toList()));
 
@@ -128,19 +130,48 @@ public class PublicacaoService {
     }
 
     // EP17: Editar
+    // Não te esqueças de importar esta exceção no topo do ficheiro:
+    // import jakarta.persistence.OptimisticLockException;
     @PUT
     @Path("{id}")
     @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
     public Response update(@PathParam("id") Long id, PublicacaoDetailDTO pDTO) {
+        // 1. Obter Username
         String username = securityContext.getUserPrincipal().getName();
 
+        // 2. Calcular Role Manualmente (Tal como fizemos no upload, para ser seguro)
         String role = "";
         if (securityContext.isUserInRole("Administrador")) role = "Administrador";
         else if (securityContext.isUserInRole("Responsavel")) role = "Responsavel";
         else if (securityContext.isUserInRole("Colaborador")) role = "Colaborador";
 
-        publicacaoBean.update(id, pDTO, username, role);
-        return Response.ok().build();
+        try {
+            // 3. Tentar atualizar
+            publicacaoBean.update(id, pDTO, username, role);
+
+            // Sucesso
+            return Response.ok().build();
+
+        } catch (OptimisticLockException e) {
+            // ERRO DE CONFLITO (409)
+            // É este bloco que vai fazer o teu Frontend mostrar a mensagem correta sem fechar a janela
+            return Response.status(Response.Status.CONFLICT)
+                    .entity("Atenção: A publicação foi alterada por outro utilizador enquanto editavas.")
+                    .build();
+
+        } catch (SecurityException e) {
+            // ERRO DE PERMISSÃO (403)
+            return Response.status(Response.Status.FORBIDDEN)
+                    .entity(e.getMessage())
+                    .build();
+
+        } catch (Exception e) {
+            // OUTROS ERROS (500)
+            e.printStackTrace(); // Fica no log do servidor
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
+                    .entity("Erro interno ao atualizar a publicação.")
+                    .build();
+        }
     }
 
     // EP18: Visibilidade
@@ -186,5 +217,42 @@ public class PublicacaoService {
         publicacaoBean.delete(id, username, role);
 
         return Response.ok().build();
+    }
+
+    // ADICIONAR AUTOR
+    @POST
+    @Path("{id}/autores/{username}")
+    @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
+    public Response adicionarAutor(@PathParam("id") Long id, @PathParam("username") String username) {
+        try {
+            // Se quiseres validar permissões aqui (só admins ou autores atuais podem adicionar novos), podes adicionar lógica extra.
+
+            publicacaoBean.associarAutor(id, username);
+            return Response.ok().build();
+
+        } catch (EntityNotFoundException e) {
+            return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.CONFLICT).entity(e.getMessage()).build();
+        } catch (Exception e) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+        }
+    }
+
+    // REMOVER AUTOR
+    @DELETE
+    @Path("{id}/autores/{username}")
+    @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
+    public Response removerAutor(@PathParam("id") Long id, @PathParam("username") String username) {
+        try {
+            publicacaoBean.desassociarAutor(id, username);
+            return Response.ok().build();
+        } catch (EntityNotFoundException e) {
+            return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
+        } catch (IllegalStateException e) { // Para o caso de ser o último autor
+            return Response.status(Response.Status.BAD_REQUEST).entity(e.getMessage()).build();
+        } catch (Exception e) {
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+        }
     }
 }

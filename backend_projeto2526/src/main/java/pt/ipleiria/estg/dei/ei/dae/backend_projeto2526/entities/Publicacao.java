@@ -211,6 +211,18 @@ public class Publicacao implements Serializable {
         return dto;
     }
 
+    // Adiciona isto no fundo da classe Publicacao.java, antes do fecho da chaveta }
+
+    public void addAutor(User autor) {
+        if (!autores.contains(autor)) {
+            autores.add(autor);
+        }
+    }
+
+    public void removeAutor(User autor) {
+        autores.remove(autor);
+    }
+
     public List<Documento> getDocumentos() { return documentos; }
 
     public void setDocumentos(List<Documento> documentos) { this.documentos = documentos; }
