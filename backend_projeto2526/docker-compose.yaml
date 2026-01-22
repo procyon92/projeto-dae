@@ -16,7 +16,15 @@ services:
       - "8025:8025" # Interface Web
     environment:
       MP_MAX_MESSAGES: 5000
-      MP_SMTP_BIND_ADDR: 0.0.0.0:25 # <--- OBRIGA O MAILPIT A USAR A PORTA 25
+      MP_SMTP_BIND_ADDR: 0.0.0.0:25
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434" # Expõe a porta API padrão
+    volumes:
+      - ollama_data:/root/.ollama # <--- OBRIGA O MAILPIT A USAR A PORTA 25
 
   webserver:
     build: .
@@ -42,3 +50,5 @@ services:
     depends_on:
       - db
       - smtp
+volumes:
+  ollama_data:
