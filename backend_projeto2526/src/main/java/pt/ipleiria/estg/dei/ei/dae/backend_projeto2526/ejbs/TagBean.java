@@ -42,6 +42,11 @@ public class TagBean {
     //endregion
 
     //region Read an Existing Tag
+    public List<Tag>  findAll() {
+        return em.createQuery("SELECT t FROM Tag t ORDER BY t.nome ASC", Tag.class)
+                .getResultList();
+    }
+
     public Tag findByName(String nome) throws MyEntityNotFoundException {
         Tag tag = em.createQuery("SELECT t FROM Tag t WHERE t.nome = :nome", Tag.class)
                 .setParameter("nome", nome)

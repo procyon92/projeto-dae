@@ -13,6 +13,8 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExists
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
 
+import java.util.List;
+
 @Path("tags")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -21,6 +23,14 @@ public class TagService {
 
     @EJB
     private TagBean tagBean;
+
+    @GET
+    public List<TagDTO> findAll() {
+        return tagBean.findAll()
+                .stream()
+                .map(t->new TagDTO(t.getId(), t.getNome()))
+                .toList();
+    }
 
     //region Create
     @POST
