@@ -191,7 +191,7 @@ public class PublicacaoBean {
                 || "Responsavel".equalsIgnoreCase(role);
 
         StringBuilder jpql = new StringBuilder(
-                "SELECT DISTINCT p FROM Publicacao p WHERE 1=1"
+                "SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores WHERE 1=1"
         );
 
         if (ano != null) {
