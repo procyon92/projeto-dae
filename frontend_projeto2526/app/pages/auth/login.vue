@@ -132,15 +132,11 @@ async function handleLogin() {
 
   try {
     await authStore.login(username.value, password.value);
-    
-    // Redirecionamento baseado no papel
-    if (authStore.isAdmin) {
-        await navigateTo("/");
-    }
-    
+    await navigateTo("/");
+
   } catch (error) {
     console.error("Erro no login:", error);
-    
+
     if (error.response?.status === 401) {
       errorMessage.value = "Credenciais inválidas. Verifique o username e a password.";
     } else if (error.response?.status === 403) {
