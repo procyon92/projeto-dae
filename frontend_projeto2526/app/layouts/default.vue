@@ -42,6 +42,16 @@
               </nuxt-link>
             </li>
 
+            <li class="nav-item" v-if="authStore.isAuthenticated">
+              <nuxt-link
+                class="nav-link px-3"
+                active-class="active fw-bold"
+                to="/tags"
+              >
+                Tags
+              </nuxt-link>
+            </li>
+
             <li v-if="authStore.isAdmin" class="nav-item dropdown">
               <a
                 class="nav-link dropdown-toggle px-3"
