@@ -6,6 +6,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceContext;
+import org.hibernate.Hibernate;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Administrador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Colaborador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Responsavel;
@@ -111,6 +112,47 @@ public class UserBean {
         user.setName(name);
         user.setEmail(email);
     }
+
+    // -------------------------------------------------------------
+    // --- [NOVO] ALTERAÇÃO DE ROLE (Native Query Hack) ---
+    // -------------------------------------------------------------
+    public void changeRole(String username, String newRole) throws MyEntityNotFoundException {
+        // 1. Verificar se user existe
+        User user = findOrFail(username);
+
+        // 2. Verificar qual a role atual
+        String currentRole = Hibernate.getClass(user).getSimpleName();
+        
+        if (currentRole.equals(newRole)) {
+            return; // Nada a fazer
+        }
+
+        // 3. Validar se a nova role é válida
+        if (getClassFromRole(newRole) == null) {
+            throw new IllegalArgumentException("Role inválida: " + newRole);
+        }
+
+        // 4. QUERY NATIVA
+        // Nota: 'users' é o nome da tabela (definido em @Table)
+        // Nota: 'user_type' é o nome da coluna discriminadora (definido em @DiscriminatorColumn)
+        int rowsUpdated = em.createNativeQuery("UPDATE users SET user_type = :newRole WHERE username = :username")
+                .setParameter("newRole", newRole)
+                .setParameter("username", username)
+                .executeUpdate();
+
+        if (rowsUpdated == 0) {
+            throw new MyEntityNotFoundException("Erro ao atualizar a role: user não encontrado na BD.");
+        }
+
+        // 5. CRÍTICO: Limpar a cache do Hibernate
+        // Como alterámos a BD "por trás" do Hibernate, temos de o forçar
+        // a esquecer os dados antigos que tem em memória.
+        em.flush(); // Garante que SQL pendente é executado
+        em.clear(); // Limpa o Persistence Context
+        
+        logger.info("Role do utilizador " + username + " alterada de " + currentRole + " para " + newRole);
+    }
+    // -------------------------------------------------------------
 
     public void updatePassword(String username, String oldPassword, String newPassword)
             throws MyEntityNotFoundException {
@@ -365,4 +407,4 @@ public class UserBean {
             return false;
         }
     }
-}   
+}
