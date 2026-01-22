@@ -174,6 +174,72 @@ public class PublicacaoBean {
         }
     }
 
+    // EP19: Consultar Publicações Confidenciais (Apenas para Responsáveis)
+//    public List<Publicacao> getConfidenciais() {
+//        return em.createQuery("SELECT p FROM Publicacao p WHERE p.confidencial = true", Publicacao.class)
+//                .getResultList();
+//    }
+
+    public List<Publicacao> pesquisaAvancadaJPQL(
+            Integer ano,
+            String autor,
+            String titulo,
+            String username,
+            String role) {
+
+        boolean isGestor = "Administrador".equalsIgnoreCase(role)
+                || "Responsavel".equalsIgnoreCase(role);
+
+        StringBuilder jpql = new StringBuilder(
+                "SELECT DISTINCT p FROM Publicacao p WHERE 1=1"
+        );
+
+        if (ano != null) {
+            jpql.append(" AND p.dataPublicacao BETWEEN :inicioAno AND :fimAno");
+        }
+
+        if (autor != null && !autor.isBlank()) {
+            jpql.append(" AND EXISTS (SELECT a FROM p.autores a WHERE LOWER(a.username) LIKE :autor)");
+        }
+
+        if (titulo != null && !titulo.isBlank()) {
+            jpql.append(" AND LOWER(p.titulo) LIKE :titulo");
+        }
+
+        if (!isGestor) {
+            jpql.append(" AND (p.confidencial = false " +
+                    "OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username))");
+        }
+
+        jpql.append(" ORDER BY p.dataPublicacao DESC");
+
+        TypedQuery<Publicacao> query =
+                em.createQuery(jpql.toString(), Publicacao.class);
+
+        if (ano != null) {
+            LocalDate inicioAno = LocalDate.of(ano, 1, 1);
+            LocalDate fimAno = LocalDate.of(ano, 12, 31);
+
+            query.setParameter("inicioAno", inicioAno);
+            query.setParameter("fimAno", fimAno);
+        }
+
+        if (autor != null && !autor.isBlank()) {
+            query.setParameter("autor", "%" + autor.toLowerCase() + "%");
+        }
+
+        if (titulo != null && !titulo.isBlank()) {
+            query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
+        }
+
+        if (!isGestor) {
+            query.setParameter("username", username);
+        }
+
+        return query.getResultList();
+    }
+
+
     // Método para ADICIONAR autor
     public void associarAutor(Long idPublicacao, String usernameAutor) {
         // 1. Buscar a Publicação
