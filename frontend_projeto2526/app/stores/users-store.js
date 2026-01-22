@@ -145,7 +145,7 @@ export const useUsersStore = defineStore("users", {
       }
     },
 
-    // --- 7. UPLOAD FOTO (ADMIN) ---
+    // 7. UPLOAD FOTO (ADMIN)
     async uploadUserPhoto(username, file) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
@@ -164,12 +164,40 @@ export const useUsersStore = defineStore("users", {
           body: formData,
         });
 
-        // Recarrega a lista para atualizar o nome do ficheiro no DTO do user
-        // Isto garante que a tabela de users mostra a nova foto/ícone imediatamente
         await this.fetchUsers();
 
       } catch (error) {
         console.error(`Erro ao fazer upload da foto de ${username}:`, error);
+        throw error;
+      }
+    },
+
+    // --- 8. IMPORTAÇÃO CSV (NOVO) ---
+    async importUsersCSV(file) {
+      const authStore = useAuthStore();
+      const config = useRuntimeConfig();
+      const api = config.public.apiBase;
+
+      const formData = new FormData();
+      formData.append('file', file); // A chave 'file' deve corresponder ao esperado no Backend
+
+      try {
+        // Esperamos receber um UserImportDTO como resposta
+        const result = await $fetch(`${api}/utilizadores/import`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${authStore.token}`,
+            // O browser define automaticamente o boundary do multipart
+          },
+          body: formData,
+        });
+
+        // É crucial atualizar a lista após importar novos users
+        await this.fetchUsers();
+
+        return result; // Retorna o DTO (successCount, errorMessages) para o componente usar
+      } catch (error) {
+        console.error("Erro na importação CSV:", error);
         throw error;
       }
     },
@@ -182,7 +210,6 @@ export const useUsersStore = defineStore("users", {
   getters: {
     activeUsers: (state) => state.users.filter((u) => u.active),
     
-    // Helper para obter URL da foto de qualquer user da lista
     getUserPhotoUrl: (state) => (username) => {
         const config = useRuntimeConfig();
         const user = state.users.find(u => u.username === username);
