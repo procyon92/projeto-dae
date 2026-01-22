@@ -12,11 +12,11 @@ services:
     image: axllent/mailpit
     container_name: mailpit
     ports:
-      - "2525:25"   # Externo:Interno (Aceder via Telnet/FakeSMTP legacy)
+      - "2525:25"   # Externo:Interno
       - "8025:8025" # Interface Web
     environment:
       MP_MAX_MESSAGES: 5000
-      MP_SMTP_BIND_ADDR: 0.0.0.0:25 # <--- OBRIGA O MAILPIT A USAR A PORTA 25
+      MP_SMTP_BIND_ADDR: 0.0.0.0:25
 
   webserver:
     build: .
@@ -33,10 +33,16 @@ services:
       - DB_NAME
       - WILDFLY_ADMIN_PASSWORD
       - POSTGRES_DRIVER_VERSION
-      - PROJETO_UPLOADS=/opt/jboss/wildfly/uploads
+      # Documentos
+      - PROJETO_UPLOADS=/opt/jboss/wildfly/uploads 
+      # Fotos de Perfil
+      - PHOTOS_DIR=/opt/jboss/wildfly/photos  # <--- NOVO: Caminho interno para fotos
       - OLLAMA_HOST=ollama
     volumes:
+      # Documentos
       - ./uploads_data:/opt/jboss/wildfly/uploads
+      # Fotos de Perfil
+      - ./photos_data:/opt/jboss/wildfly/photos # <--- NOVO: Garante persistência das fotos
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

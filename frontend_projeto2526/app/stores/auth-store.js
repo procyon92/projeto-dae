@@ -11,6 +11,18 @@ export const useAuthStore = defineStore("auth", {
     isAdmin: (state) => state.user?.role === "Administrador",
     isColaborador: (state) => state.user?.role === "Colaborador",
     isResponsavel: (state) => state.user?.role === "Responsavel",
+    
+    // Helper para obter o URL da foto
+    // Usamos o nome do ficheiro (que tem timestamp) como parametro 'v' para evitar cache do browser
+    userPhotoUrl: (state) => {
+      const config = useRuntimeConfig();
+      if (!state.user || !state.user.username) return null;
+      
+      // Se o user não tiver foto definida no DTO, retorna null para o UI mostrar o default
+      if (!state.user.photo) return null;
+
+      return `${config.public.apiBase}/utilizadores/${state.user.username}/foto?v=${state.user.photo}`;
+    }
   },
 
   actions: {
@@ -105,18 +117,15 @@ export const useAuthStore = defineStore("auth", {
       }
     },
 
-    // --- NOVAS AÇÕES PARA RECUPERAÇÃO DE PASSWORD ---
-
     async forgotPassword(email) {
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
 
       try {
-        // Endpoint Público: Não leva Authorization header
         await $fetch(`${api}/auth/forgot-password`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: { email } // EmailDTO
+          body: { email } 
         });
       } catch (error) {
         throw error;
@@ -128,24 +137,49 @@ export const useAuthStore = defineStore("auth", {
       const api = config.public.apiBase;
 
       try {
-        // Endpoint Público: token vai no body
         await $fetch(`${api}/auth/reset-password`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: resetData // ResetPasswordDTO { token, newPassword, confirmationPassword }
+          body: resetData 
         });
       } catch (error) {
         throw error;
       }
     },
 
-    // ------------------------------------------------
+    // --- NOVA AÇÃO: UPLOAD DE FOTO ---
+    async uploadPhoto(file) {
+      const config = useRuntimeConfig();
+      const api = config.public.apiBase;
+
+      if (!this.user?.username) return;
+
+      const formData = new FormData();
+      formData.append('file', file); // 'file' deve corresponder ao esperado no Backend
+
+      try {
+        // NOTA: Não definir Content-Type header manualmente com FormData!
+        await $fetch(`${api}/utilizadores/${this.user.username}/foto`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${this.token}`,
+          },
+          body: formData,
+        });
+
+        // Recarrega o user para atualizar o URL da foto na UI imediatamente
+        await this.fetchCurrentUser();
+
+      } catch (error) {
+        throw error;
+      }
+    },
+    // ---------------------------------
 
     logout() {
       this.token = null;
       this.user = null;
       localStorage.removeItem("token");
-      // Correção: A rota correta baseada na estrutura de pastas é /auth/login
       navigateTo("/auth/login");
     },
 
@@ -157,25 +191,25 @@ export const useAuthStore = defineStore("auth", {
           this.fetchCurrentUser();
         }
       }
+    },
+
+    // (Movido para dentro de actions corretamente)
+    async fetchMyHistory() {
+      const config = useRuntimeConfig();
+      const api = config.public.apiBase;
+  
+      if (!this.token) return [];
+  
+      try {
+        const logs = await $fetch(`${api}/utilizadores/me/historico`, {
+          headers: {
+            Authorization: `Bearer ${this.token}`,
+          },
+        });
+        return logs; 
+      } catch (error) {
+        throw error;
+      }
     }
   },
-
-  // --- NOVO: HISTÓRICO DE ATIVIDADE ---
-  async fetchMyHistory() {
-    const config = useRuntimeConfig();
-    const api = config.public.apiBase;
-
-    if (!this.token) return [];
-
-    try {
-      const logs = await $fetch(`${api}/utilizadores/me/historico`, {
-        headers: {
-          Authorization: `Bearer ${this.token}`,
-        },
-      });
-      return logs; // Retorna o array de ActivityLogDTO
-    } catch (error) {
-      throw error;
-    }
-  }
 });
