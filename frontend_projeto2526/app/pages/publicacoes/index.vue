@@ -1,6 +1,5 @@
 <template>
   <div class="container mt-5 mb-5">
-
     <transition name="fade">
       <div v-if="message" :class="`alert alert-${messageType} alert-dismissible fade show shadow-sm mb-4`" role="alert">
         <div class="d-flex align-items-center">
@@ -13,21 +12,17 @@
     </transition>
 
     <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
-
       <div class="card-header bg-primary bg-gradient text-white py-3">
         <div class="d-flex justify-content-between align-items-center">
-
           <div class="d-flex align-items-center gap-2">
-            <div class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center"
-              style="width: 40px; height: 40px;">
+            <div class="bg-white bg-opacity-25 rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
               <i class="bi bi-journal-bookmark-fill fs-5"></i>
             </div>
             <div>
               <h5 class="mb-0 fw-bold">Publicações Científicas</h5>
-              <small class="text-white-50">Catálogo e arquivo do Centro de Investigação</small>
+              <small class="text-white-50">Catálogo do Centro de Investigação</small>
             </div>
           </div>
-
           <nuxt-link to="/publicacoes/criar" class="btn btn-light text-primary fw-bold shadow-sm rounded-pill px-4">
             <i class="bi bi-plus-circle-fill me-2"></i>Nova
           </nuxt-link>
@@ -35,7 +30,6 @@
       </div>
 
       <div class="card-body p-0">
-
         <div class="p-4 border-bottom bg-light">
 
           <!-- LINHA 1: TEXTO -->
@@ -90,106 +84,81 @@
 
         </div>
 
-
         <div v-if="loading" class="text-center py-5">
-          <div class="spinner-border text-primary mb-3" role="status"></div>
-          <p class="text-muted">A carregar catálogo de publicações...</p>
-        </div>
-
-        <div v-else-if="publicacoes.length === 0" class="text-center py-5">
-          <i class="bi bi-folder-x fs-1 text-muted opacity-50"></i>
-          <p class="text-muted mt-2">Não existem publicações disponíveis.</p>
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="text-muted mt-2">A carregar...</p>
         </div>
 
         <div v-else class="table-responsive">
           <table class="table table-hover align-middle mb-0">
             <thead class="bg-light text-muted small text-uppercase">
-              <tr>
-                <th class="ps-4" style="width: 50px;">#</th>
-                <th>Título & Área</th>
-                <th>Tipo</th>
-                <th>Visibilidade</th>
-                <th>Autores</th>
-                <th class="text-end pe-4">Ações</th>
-              </tr>
+            <tr>
+              <th class="ps-4" style="width: 60px;">#</th>
+              <th>Título & Área</th>
+              <th>Tipo</th>
+              <th>Estado</th>
+              <th>Autores</th>
+              <th class="text-end pe-4">Ações</th>
+            </tr>
             </thead>
-            <tbody class="border-top-0">
-              <tr v-for="pub in publicacoes" :key="pub.id">
+            <tbody>
+            <tr v-for="pub in publicacoes" :key="pub.id">
+              <td class="ps-4">
+                <div class="id-badge">{{ pub.id }}</div>
+              </td>
+              <td>
+                <div class="fw-bold text-dark">{{ pub.titulo }}</div>
+                <small class="text-muted">{{ pub.areaCientifica }}</small>
+              </td>
+              <td><span class="badge bg-light text-dark border">{{ pub.tipo }}</span></td>
+              <td>
+                <span v-if="!pub.confidencial" class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">Pública</span>
+                <span v-else class="badge rounded-pill bg-warning-subtle text-dark border border-warning-subtle">Confidencial</span>
+              </td>
 
-                <td class="ps-4">
-                  <div
-                    class="avatar-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center rounded-circle">
-                    {{ pub.id }}
-                  </div>
-                </td>
+              <td>
+                <div class="avatar-stack">
+                  <div v-for="(autor, idx) in pub.autoresData?.slice(0, 3)" :key="autor.nome"
+                       class="avatar-item" :style="{ zIndex: 10 - idx }">
 
-                <td>
-                  <div class="fw-bold text-dark">{{ pub.titulo }}</div>
-                  <small class="text-muted"><i class="bi bi-microscope me-1"></i>{{ pub.areaCientifica }}</small>
-                </td>
+                    <img v-if="autor.hasFoto"
+                         :src="`${config.public.apiBase}/utilizadores/${autor.nome}/foto?v=${Date.now()}`"
+                         @error="autor.hasFoto = false"
+                         class="avatar-img shadow-sm"
+                         :title="autor.nome">
 
-                <td>
-                  <span class="badge bg-light text-dark border fw-normal">
-                    {{ pub.tipo }}
-                  </span>
-                </td>
-
-                <td>
-                  <span v-if="!pub.confidencial"
-                    class="badge rounded-pill bg-success bg-opacity-10 text-success border border-success border-opacity-25">
-                    <i class="bi bi-unlock-fill me-1"></i>Pública
-                  </span>
-                  <span v-else
-                    class="badge rounded-pill bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25">
-                    <i class="bi bi-lock-fill me-1"></i>Confidencial
-                  </span>
-                </td>
-
-                <td>
-                  <div class="d-flex -space-x-2">
-                    <div v-for="autor in pub.autores?.slice(0, 3)" :key="autor"
-                      class="avatar-circle-sm bg-info bg-opacity-25 text-info-emphasis border border-white d-flex align-items-center justify-content-center rounded-circle fw-bold"
-                      style="width: 30px; height: 30px; font-size: 0.7rem; margin-left: -8px;" :title="autor">
-                      {{ autor.charAt(0).toUpperCase() }}
-                    </div>
-                    <div v-if="pub.autores?.length > 3"
-                      class="avatar-circle-sm bg-light text-muted border border-white d-flex align-items-center justify-content-center rounded-circle fw-bold"
-                      style="width: 30px; height: 30px; font-size: 0.7rem; margin-left: -8px;">
-                      +{{ pub.autores.length - 3 }}
+                    <div v-else class="avatar-fallback shadow-sm" :title="autor.nome">
+                      {{ autor.nome.charAt(0).toUpperCase() }}
                     </div>
                   </div>
-                </td>
+                  <div v-if="pub.autoresData?.length > 3" class="avatar-more shadow-sm">
+                    +{{ pub.autoresData.length - 3 }}
+                  </div>
+                </div>
+              </td>
 
-                <td class="text-end pe-4">
-                  <div class="btn-group">
-                    <nuxt-link :to="`/publicacoes/${pub.id}`" class="btn btn-sm btn-outline-secondary border-0"
-                      title="Ver Detalhes">
-                      <i class="bi bi-eye"></i>
+              <td class="text-end pe-4">
+                <div class="btn-group">
+                  <nuxt-link :to="`/publicacoes/${pub.id}`" class="btn btn-sm btn-outline-secondary border-0" title="Ver Detalhes">
+                    <i class="bi bi-eye"></i>
+                  </nuxt-link>
+
+                  <template v-if="podeGerir(pub)">
+                    <nuxt-link :to="`/publicacoes/${pub.id}/editar`" class="btn btn-sm btn-outline-primary border-0" title="Editar">
+                      <i class="bi bi-pencil"></i>
                     </nuxt-link>
 
-                    <template v-if="podeGerir(pub)">
-                      <nuxt-link :to="`/publicacoes/${pub.id}/editar`" class="btn btn-sm btn-outline-primary border-0"
-                        title="Editar">
-                        <i class="bi bi-pencil-square"></i>
-                      </nuxt-link>
-
-                      <button @click="removerPublicacao(pub)" class="btn btn-sm btn-outline-danger border-0"
-                        title="Remover">
-                        <i class="bi bi-trash"></i>
-                      </button>
-                    </template>
-                  </div>
-                </td>
-              </tr>
+                    <button @click="removerPublicacao(pub)" class="btn btn-sm btn-outline-danger border-0" title="Apagar">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </template>
+                </div>
+              </td>
+            </tr>
             </tbody>
           </table>
         </div>
       </div>
-
-      <div class="card-footer bg-light border-top text-end py-2">
-        <small class="text-muted">Total: <strong>{{ publicacoes.length }}</strong> publicações encontradas</small>
-      </div>
-
     </div>
   </div>
 </template>
@@ -228,9 +197,12 @@ async function fetchPublicacoes() {
     const data = await $fetch(`${config.public.apiBase}/publicacoes`, {
       headers: { Authorization: `Bearer ${authStore.token}` }
     });
-    publicacoes.value = data;
+    publicacoes.value = data.map(pub => ({
+      ...pub,
+      autoresData: pub.autores ? pub.autores.map(nome => ({ nome, hasFoto: true })) : []
+    }));
   } catch (e) {
-    message.value = "Erro ao carregar a lista de publicações.";
+    message.value = "Erro ao carregar lista.";
     messageType.value = "danger";
   } finally {
     loading.value = false;
@@ -248,7 +220,7 @@ async function pesquisar() {
     );
     publicacoes.value = data;
   } catch (e) {
-    message.value = "Erro ao pesquisar publicações.";
+    message.value = "Erro na pesquisa.";
     messageType.value = "danger";
   } finally {
     loading.value = false;
@@ -256,18 +228,17 @@ async function pesquisar() {
 }
 
 async function removerPublicacao(pub) {
-  if (!confirm(`Atenção: Vai remover permanentemente a publicação "${pub.titulo}".\n\nDeseja continuar?`)) return;
-
+  if (!confirm(`Deseja apagar permanentemente: "${pub.titulo}"?`)) return;
   try {
     await $fetch(`${config.public.apiBase}/publicacoes/${pub.id}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${authStore.token}` }
     });
-    message.value = "Publicação removida com sucesso.";
+    message.value = "Publicação removida!";
     messageType.value = "success";
     fetchPublicacoes();
   } catch (e) {
-    message.value = "Erro ao remover publicação.";
+    message.value = "Erro ao apagar.";
     messageType.value = "danger";
   }
 }
@@ -310,37 +281,59 @@ function limparFiltros() {
   fetchPublicacoes();
 }
 
-onMounted(() => {
-  fetchPublicacoes();
-});
+function podeGerir(pub) {
+  if (!authStore.user) return false;
+  return authStore.isAdmin || authStore.isResponsavel || pub.autores?.includes(authStore.user.username);
+}
+
+onMounted(() => { fetchPublicacoes(); });
 </script>
 
 <style scoped>
-/* Círculo de ID/Avatar */
-.avatar-circle {
-  width: 35px;
-  height: 35px;
-  font-size: 0.8rem;
+/* ESTILO DOS AVATARES (FIX DO QUADRADO) */
+.avatar-stack { display: flex; align-items: center; }
+.avatar-item { width: 32px; height: 32px; margin-left: -10px; position: relative; }
+.avatar-item:first-child { margin-left: 0; }
+
+.avatar-img {
+  width: 32px; height: 32px;
+  border-radius: 50% !important;
+  border: 2px solid #fff;
+  object-fit: cover;
+  display: block;
 }
 
-/* Efeito de sobreposição dos autores (Stack) */
-.-space-x-2>* {
-  box-shadow: 0 0 0 2px #fff;
+.avatar-fallback {
+  width: 32px; height: 32px;
+  border-radius: 50% !important;
+  border: 2px solid #fff;
+  background-color: #e0f2fe;
+  color: #0369a1;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: bold;
 }
 
-/* Transição de Fade para Alertas */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.5s ease;
+.avatar-more {
+  width: 32px; height: 32px;
+  margin-left: -10px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background-color: #f8f9fa;
+  color: #6c757d;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.7rem; font-weight: bold;
 }
 
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+/* OUTROS ESTILOS */
+.id-badge {
+  width: 32px; height: 32px;
+  background: rgba(13, 110, 253, 0.1);
+  color: #0d6efd;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: bold;
 }
 
-/* Hover suave na tabela */
-.table-hover tbody tr:hover {
-  background-color: rgba(0, 0, 0, 0.02);
-}
+.fade-enter-active, .fade-leave-active { transition: opacity 0.4s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

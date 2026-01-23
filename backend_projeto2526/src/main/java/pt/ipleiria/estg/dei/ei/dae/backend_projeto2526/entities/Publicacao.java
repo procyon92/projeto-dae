@@ -10,6 +10,7 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "publicacoes")
@@ -209,10 +210,11 @@ public class Publicacao implements Serializable {
         this.tags.forEach(t -> dto.getTags().add(t.getNome())); // Assumindo que Tag tem getNome()
 
         // 4. Se tivere s DTOs para comentários, podes adicioná-los aqui também:
-        this.comentarios.forEach(c -> {
-            // Adicionamos apenas o texto. O Java aceita isto porque o DTO tem List<String>
-            dto.getComentarios().add(c.getTexto());
-        });
+        dto.setComentarios(
+                this.comentarios.stream()
+                        .map(c -> c.toDTO()) // <--- AQUI: Converte a entidade Comentario para ComentarioDTO
+                        .collect(Collectors.toList())
+        );
         return dto;
     }
 

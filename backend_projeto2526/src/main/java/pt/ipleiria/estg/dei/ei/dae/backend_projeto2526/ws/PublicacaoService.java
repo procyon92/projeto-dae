@@ -75,7 +75,11 @@ public class PublicacaoService {
 
         detailDTO.setAutores(p.getAutores().stream().map(a -> a.getUsername()).collect(Collectors.toList()));
         detailDTO.setTags(p.getTags().stream().map(t -> t.getNome()).collect(Collectors.toList()));
-        detailDTO.setComentarios(p.getComentarios().stream().map(c -> c.getTexto()).collect(Collectors.toList()));
+        detailDTO.setComentarios(
+                p.getComentarios().stream()
+                        .map(c -> c.toDTO())
+                        .collect(Collectors.toList())
+        );
 
         var logs = activityLogBean.getPublicacaoLogs(id, 1, 50);
         detailDTO.setLogs(ActivityLogDTO.from(logs));
