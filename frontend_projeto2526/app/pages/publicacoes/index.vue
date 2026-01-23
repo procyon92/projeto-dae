@@ -187,8 +187,7 @@ const filtros = ref({
 
 function podeGerir(pub) {
   if (!authStore.user) return false;
-  if (authStore.isAdmin || authStore.isResponsavel) return true;
-  return pub.autores?.includes(authStore.user.username);
+  return authStore.isAdmin || authStore.isResponsavel || pub.autores?.includes(authStore.user.username);
 }
 
 async function fetchPublicacoes() {
@@ -279,11 +278,6 @@ function limparFiltros() {
     areaCientifica: ""
   };
   fetchPublicacoes();
-}
-
-function podeGerir(pub) {
-  if (!authStore.user) return false;
-  return authStore.isAdmin || authStore.isResponsavel || pub.autores?.includes(authStore.user.username);
 }
 
 onMounted(() => { fetchPublicacoes(); });
