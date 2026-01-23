@@ -1,5 +1,6 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
@@ -37,6 +38,7 @@ public class ComentarioService {
 
     @PATCH
     @Path("{idComentario}/visibilidade")
+    @RolesAllowed({"Administrador", "Responsavel"})
     public Response alterarVisibilidadeComentario(@PathParam("id") long publicacao_id, @PathParam("idComentario") int comentario_id,  ComentarioDTO comentarioDTO) throws MyEntityNotFoundException {
         try{
             Comentario comentario = comentarioBean.find(comentario_id);
