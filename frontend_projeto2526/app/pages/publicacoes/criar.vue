@@ -28,7 +28,7 @@
           </div>
 
           <div class="card-body p-4 p-md-5">
-            <form @submit.prevent="createPublication">
+            <form @submit.prevent="createPublicationWithAI">
 
               <h6 class="text-uppercase text-muted small fw-bold mb-3 border-bottom pb-2">
                 <i class="bi bi-info-circle-fill me-1"></i> Identificação Geral
@@ -100,17 +100,52 @@
               </div>
 
               <h6 class="text-uppercase text-muted small fw-bold mb-3 border-bottom pb-2 mt-4">
-                <i class="bi bi-file-earmark-text-fill me-1"></i> Conteúdo
+                <i class="bi bi-paperclip me-1"></i> Documentos (Obrigatório)
+              </h6>
+
+              <div class="mb-4 p-4 border border-dashed rounded-4 bg-light text-center"
+                   :class="{'border-danger': fileError}">
+                <label class="form-label fw-bold small text-uppercase text-muted d-block mb-3">
+                  Anexar Ficheiro para Análise IA *
+                </label>
+
+                <div class="input-group">
+                  <input
+                      type="file"
+                      class="form-control rounded-pill"
+                      @change="handleFileSelect"
+                      ref="fileInputRef"
+                      multiple
+                  >
+                </div>
+
+                <div v-if="selectedFiles.length > 0" class="mt-3 text-start">
+                  <p class="small text-muted mb-2 fw-bold">Ficheiros prontos para envio:</p>
+                  <div class="d-flex flex-wrap gap-2">
+                    <span v-for="(f, index) in selectedFiles" :key="index" class="badge bg-secondary bg-opacity-75 text-white border px-3 py-2 rounded-pill d-flex align-items-center">
+                      <i class="bi bi-file-earmark me-2"></i> {{ f.name }}
+                      <i @click="removeFile(index)" class="bi bi-x ms-2 cursor-pointer text-white hover-danger" style="cursor: pointer;"></i>
+                    </span>
+                  </div>
+                </div>
+
+                <div v-if="fileError" class="text-danger small mt-2 fw-bold">
+                  <i class="bi bi-exclamation-circle me-1"></i> É obrigatório adicionar pelo menos um ficheiro para gerar o resumo.
+                </div>
+              </div>
+
+              <h6 class="text-uppercase text-muted small fw-bold mb-3 border-bottom pb-2 mt-4">
+                <i class="bi bi-robot me-1"></i> Conteúdo IA
               </h6>
 
               <div class="mb-4">
-                <label class="form-label small fw-bold text-secondary">RESUMO (ABSTRACT) *</label>
+                <label class="form-label small fw-bold text-secondary">RESUMO (GERADO AUTOMATICAMENTE)</label>
                 <textarea
                     v-model="form.resumo"
-                    class="form-control rounded-3 p-3"
+                    class="form-control rounded-3 p-3 bg-light text-muted fst-italic"
                     rows="5"
-                    required
-                    placeholder="Escreva um breve resumo..."
+                    disabled
+                    placeholder="O resumo será gerado automaticamente pela IA após carregar em 'Criar Publicação' com base no documento anexado."
                 ></textarea>
               </div>
 
@@ -159,15 +194,19 @@
                   <input v-model="form.confidencial" class="form-check-input" type="checkbox" id="checkConf" style="cursor: pointer; width: 3em; height: 1.5em; margin-left: -2.5em;" />
                   <label class="form-check-label fw-bold text-dark pt-1" for="checkConf" style="cursor: pointer;">Marcar como Confidencial</label>
                 </div>
-                <small class="text-muted mt-2 d-block">
-                  <i class="bi bi-info-circle me-1"></i> Se ativo, a publicação será visível apenas para os autores e a administração.
-                </small>
               </div>
 
               <transition name="fade">
                 <div v-if="message" class="alert alert-danger d-flex align-items-center mt-4" role="alert">
                   <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
                   <div>{{ message }}</div>
+                </div>
+              </transition>
+
+              <transition name="fade">
+                <div v-if="statusStep" class="alert alert-info d-flex align-items-center mt-4" role="alert">
+                  <div class="spinner-border spinner-border-sm me-2"></div>
+                  <div>{{ statusStep }}</div>
                 </div>
               </transition>
 
@@ -182,7 +221,7 @@
                     :disabled="loading"
                 >
                   <span v-if="loading" class="spinner-border spinner-border-sm me-2"></span>
-                  <span v-else><i class="bi bi-check-lg me-1"></i> Criar Publicação</span>
+                  <span v-else><i class="bi bi-magic me-1"></i> Criar e Gerar Resumo IA</span>
                 </button>
               </div>
 
@@ -206,16 +245,19 @@ const config = useRuntimeConfig();
 
 const message = ref("");
 const loading = ref(false);
+const statusStep = ref("");
+const fileError = ref(false);
 
 const newKeyword = ref("");
 const newTag = ref("");
+const selectedFiles = ref([]);
+const fileInputRef = ref(null);
 
 const form = reactive({
   titulo: "",
   areaCientifica: "",
   tipo: "",
-  resumo: "",
-  // DATA FIXA: HOJE
+  resumo: "A gerar resumo automático...",
   dataPublicacao: new Date().toISOString().split('T')[0],
   confidencial: false,
   palavrasChave: [],
@@ -254,12 +296,35 @@ function addTag() {
 }
 function removeTag(index) { form.tags.splice(index, 1); }
 
-async function createPublication() {
+function handleFileSelect(event) {
+  if (event.target.files) {
+    const newFiles = Array.from(event.target.files);
+    selectedFiles.value = [...selectedFiles.value, ...newFiles];
+    fileError.value = false;
+  }
+}
+function removeFile(index) { selectedFiles.value.splice(index, 1); }
+
+// --- FUNÇÃO PRINCIPAL: CRIAR + UPLOAD + IA ---
+async function createPublicationWithAI() {
   message.value = "";
+  statusStep.value = "";
+  fileError.value = false;
+
+  // 1. Validação Obrigatória de Ficheiro
+  if (selectedFiles.value.length === 0) {
+    fileError.value = true;
+    message.value = "É obrigatório anexar um documento para que a IA possa gerar o resumo.";
+    return;
+  }
+
   loading.value = true;
 
   try {
-    await $fetch(`${config.public.apiBase}/publicacoes`, {
+    // PASSO A: Criar Publicação (Com resumo placeholder)
+    statusStep.value = "1/3: A criar registo da publicação...";
+
+    const newPub = await $fetch(`${config.public.apiBase}/publicacoes`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -268,18 +333,53 @@ async function createPublication() {
       body: form
     });
 
+    const newId = newPub.id || newPub;
+    if (!newId) throw new Error("Erro: ID da publicação não retornado.");
+
+    // PASSO B: Enviar Ficheiros
+    statusStep.value = "2/3: A enviar documento para o servidor...";
+
+    for (const file of selectedFiles.value) {
+      const formData = new FormData();
+      formData.append('file', file, file.name);
+      formData.append('publicationId', newId);
+
+      await $fetch(`${config.public.apiBase}/documents/upload`, {
+        method: 'POST',
+        body: formData,
+        headers: { Authorization: `Bearer ${authStore.token}` }
+      });
+    }
+
+    // PASSO C: Chamar a IA (Gerar Resumo)
+    statusStep.value = "3/3: A IA está a ler o documento e a gerar o resumo...";
+
+    const pubDetails = await $fetch(`${config.public.apiBase}/publicacoes/${newId}`, {
+      headers: { Authorization: `Bearer ${authStore.token}` }
+    });
+
+    if (pubDetails.documentos && pubDetails.documentos.length > 0) {
+      const docId = pubDetails.documentos[0].id;
+
+      await $fetch(`${config.public.apiBase}/documents/${docId}/summary`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authStore.token}` }
+      });
+    }
+
+    // SUCESSO FINAL - Alterado para redirecionar para a LISTA DE PUBLICAÇÕES
     router.push("/publicacoes");
 
   } catch (error) {
+    console.error(error);
     if (error.response?.status === 400) {
-      message.value = "Dados inválidos. Verifique os campos obrigatórios.";
-    } else if (error.response?.status === 403) {
-      message.value = "Não tem permissão para criar publicações.";
+      message.value = "Dados inválidos.";
     } else {
-      message.value = "Erro ao criar publicação. Tente novamente mais tarde.";
+      message.value = "Ocorreu um erro no processo. " + (error.message || "");
     }
   } finally {
     loading.value = false;
+    statusStep.value = "";
   }
 }
 </script>
@@ -287,10 +387,8 @@ async function createPublication() {
 <style scoped>
 .input-group-text { background-color: transparent; }
 .form-control:focus, .form-select:focus, textarea:focus { box-shadow: none; border-color: #dee2e6; }
-.input-group:focus-within { box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25); border-radius: 0.375rem; }
-.input-group:focus-within .form-control, .input-group:focus-within .form-select, .input-group:focus-within .input-group-text { border-color: #86b7fe; }
-.form-check-input:checked { background-color: #0d6efd; border-color: #0d6efd; }
-.cursor-pointer:hover { color: #dc3545; }
+.border-dashed { border-style: dashed !important; border-width: 2px !important; }
+.hover-danger:hover { color: #dc3545 !important; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>
