@@ -1,0 +1,63 @@
+### Variáveis Globais
+@baseUrl = http://localhost:8080/backend_projeto2526/api
+@adminUser = admin
+@adminPass = 123
+@collabUser = joao
+@collabPass = 123
+
+# ==========================================
+# 1. SETUP - OBTER TOKENS
+# ==========================================
+
+### 1.1 Login ADMIN
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "{{adminUser}}",
+    "password": "{{adminPass}}"
+}
+
+### 1.2 Login COLABORADOR
+# @name collabLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "{{collabUser}}",
+    "password": "{{collabPass}}"
+}
+
+# ==========================================
+# 2. TESTES DE ACESSO (ADMIN)
+# ==========================================
+
+### 2.1 Ver Log Global (Default: Page 1, Limit 20)
+# Deve retornar 200 OK e uma estrutura paginada
+GET {{baseUrl}}/historico
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### 2.2 Ver Log com Paginação Personalizada
+# Testa se os parametros query funcionam
+GET {{baseUrl}}/historico?page=1&limit=2
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### 2.3 Ver Página Vazia (ex: Página 999)
+# Deve retornar 200 OK mas com lista "data" vazia
+GET {{baseUrl}}/historico?page=999&limit=10
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+# ==========================================
+# 3. TESTES DE SEGURANÇA (Obrigatório Falhar)
+# ==========================================
+
+### 3.1 Colaborador tenta ver logs do sistema
+# RESULTADO ESPERADO: 403 Forbidden
+# Se der 200, tens uma falha grave de segurança.
+GET {{baseUrl}}/historico
+Authorization: Bearer {{collabLogin.response.body.token}}
+
+### 3.2 Anónimo tenta ver logs
+# RESULTADO ESPERADO: 401 Unauthorized
+GET {{baseUrl}}/historico

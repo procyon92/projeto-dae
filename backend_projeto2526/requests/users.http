@@ -1,0 +1,140 @@
+### ==========================================
+### DEFINIÇÃO DE VARIÁVEIS (Baseadas no ConfigBean)
+### ==========================================
+@baseUrl = http://localhost:8080/backend_projeto2526/api
+@adminUser = admin
+@adminPass = 123
+@collabUser = joao
+@collabPass = 123
+@respUser = maria
+@respPass = 123
+
+# ==========================================
+# 1. AUTENTICAÇÃO (Obter Tokens)
+# ==========================================
+
+### 1.1 Login como ADMIN (admin/123)
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "{{adminUser}}",
+    "password": "{{adminPass}}"
+}
+
+### Guardar Token de Admin
+@adminToken = {{adminLogin.response.body.token}}
+
+### 1.2 Login como COLABORADOR (joao/123)
+# @name collabLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "{{collabUser}}",
+    "password": "{{collabPass}}"
+}
+
+### Guardar Token de Colaborador
+@collabToken = {{collabLogin.response.body.token}}
+
+# ==========================================
+# 2. TESTES DE LEITURA (GET)
+# ==========================================
+
+### 2.1 Listar Utilizadores (Só Admin) - Deve trazer admin, joao, maria, maria2
+GET {{baseUrl}}/utilizadores?page=1&limit=10
+Authorization: Bearer {{adminToken}}
+
+### 2.2 Tentar Listar como Colaborador (Deve falhar - 403 Forbidden)
+# O João não pode ver a lista completa
+GET {{baseUrl}}/utilizadores
+Authorization: Bearer {{collabToken}}
+
+### 2.3 Ver O Próprio Perfil (João vê João)
+GET {{baseUrl}}/utilizadores/me
+Authorization: Bearer {{collabToken}}
+
+### 2.4 Admin vê perfil do João
+GET {{baseUrl}}/utilizadores/{{collabUser}}
+Authorization: Bearer {{adminToken}}
+
+# ==========================================
+# 3. TESTES DE ESCRITA (CRUD)
+# ==========================================
+
+### 3.1 Criar Novo Utilizador (Admin cria um temporário)
+POST {{baseUrl}}/utilizadores
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+    "username": "userTemporario",
+    "password": "123",
+    "name": "Utilizador Temporário",
+    "email": "temp@academics.pt",
+    "role": "Colaborador"
+}
+
+### 3.2 Atualizar Perfil (João muda o seu próprio nome)
+PUT {{baseUrl}}/utilizadores/{{collabUser}}
+Content-Type: application/json
+Authorization: Bearer {{collabToken}}
+
+{
+    "username": "{{collabUser}}",
+    "name": "João Colaborador (Atualizado)",
+    "email": "joao.novo@academics.pt",
+    "role": "Colaborador"
+}
+
+### 3.3 Admin altera o estado do João (Simular bloqueio/desbloqueio)
+POST {{baseUrl}}/utilizadores/{{collabUser}}/status
+Authorization: Bearer {{adminToken}}
+
+# ==========================================
+# 4. TESTES DE UPLOAD (Substituir Foto do ConfigBean)
+# ==========================================
+
+### 4.1 Upload de Nova Foto para o João
+# O ConfigBean já criou uma foto (joao_avatar.jpeg).
+# Este teste vai SUBSTITUIR essa foto pelo ficheiro local 'test-upload.txt' (ou uma imagem real se tiveres)
+POST {{baseUrl}}/utilizadores/{{collabUser}}/foto
+Authorization: Bearer {{collabToken}}
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW
+
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="file"; filename="test-upload.txt"
+Content-Type: text/plain
+
+< ./test-upload.txt
+------WebKitFormBoundary7MA4YWxkTrZu0gW--
+
+### 4.2 Download da Foto do João
+GET {{baseUrl}}/utilizadores/{{collabUser}}/foto
+Authorization: Bearer {{collabToken}}
+
+# ==========================================
+# 5. TESTES DE IMPORTAÇÃO (Admin)
+# ==========================================
+
+### 5.1 Importar CSV (Requer ficheiro users.csv na pasta)
+POST {{baseUrl}}/utilizadores/import
+Authorization: Bearer {{adminToken}}
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundaryImport
+
+------WebKitFormBoundaryImport
+Content-Disposition: form-data; name="file"; filename="users.csv"
+Content-Type: text/csv
+
+< ./users.csv
+------WebKitFormBoundaryImport--
+
+# ==========================================
+# 6. LIMPEZA
+# ==========================================
+
+### 6.1 Apagar o utilizador temporário criado no passo 3.1
+DELETE {{baseUrl}}/utilizadores/userTemporario
+Authorization: Bearer {{adminToken}}
