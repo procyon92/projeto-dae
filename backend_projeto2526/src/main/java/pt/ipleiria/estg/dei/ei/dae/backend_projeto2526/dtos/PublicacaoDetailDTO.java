@@ -8,6 +8,7 @@ import java.util.List;
 
 public class PublicacaoDetailDTO extends PublicacaoDTO {
     private String resumo;
+    private int ratingUtilizador;
     private List<String> palavrasChave;
     private List<String> tags; // Faltava este!
     private List<String> comentarios; // Faltava este!
@@ -23,6 +24,7 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
     public PublicacaoDetailDTO(Long id, String titulo, String dataPublicacao, TipoPublicacao tipo, boolean confidencial, int numeroComentarios, double ratingMedia, int version, String resumo, List<String> palavrasChave, String areaCientifica) {
         super(id, titulo, dataPublicacao, tipo, confidencial, numeroComentarios, ratingMedia, areaCientifica, version);
         this.resumo = resumo;
+        this.ratingUtilizador = 0;
         this.palavrasChave = palavrasChave;
         this.tags = new ArrayList<>();
         this.comentarios = new ArrayList<>();
@@ -40,4 +42,6 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
     public void setComentarios(List<String> comentarios) { this.comentarios = comentarios; }
     public List<DocumentoDTO> getDocumentos() { return documentos; }
     public void setDocumentos(List<DocumentoDTO> documentos) { this.documentos = documentos; }
+    public int getRatingUtilizador() { return ratingUtilizador; }
+    public void setRatingUtilizador(int ratingUtilizador) { this.ratingUtilizador = ratingUtilizador; }
 }

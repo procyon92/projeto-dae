@@ -2,7 +2,8 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ws;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
-import jakarta.inject.Inject; // <--- Importante para o ActivityLogBean
+import jakarta.ejb.EJBException; // Importante
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
@@ -10,15 +11,15 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.persistence.OptimisticLockException;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ActivityLogDTO; // <--- Importante
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ActivityLogDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.ActivityLogBean; // <--- Importante
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.ActivityLogBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.PublicacaoBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PaginatedDTO; // <--- Importante
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PaginatedDTO;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -26,48 +27,39 @@ import java.util.stream.Collectors;
 @Path("publicacoes")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-@Authenticated // Exige token para todos os métodos
+@Authenticated
 public class PublicacaoService {
 
     @EJB
     private PublicacaoBean publicacaoBean;
 
     @Inject
-    private ActivityLogBean activityLogBean; // <--- INJEÇÃO DO BEAN DE LOGS
+    private ActivityLogBean activityLogBean;
 
     @Context
     private SecurityContext securityContext;
 
-    // EP14: Listagem Geral
     @GET
     @Path("/")
     @Authenticated
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
-    public Response getAll(
-            @QueryParam("page") @DefaultValue("1") int page,
-            @QueryParam("size") @DefaultValue("10") int size) {
-
+    public Response getAll(@QueryParam("page") @DefaultValue("1") int page, @QueryParam("size") @DefaultValue("10") int size) {
         String username = securityContext.getUserPrincipal().getName();
-
         String role = "";
         if (securityContext.isUserInRole("Administrador")) role = "Administrador";
         else if (securityContext.isUserInRole("Responsavel")) role = "Responsavel";
         else if (securityContext.isUserInRole("Colaborador")) role = "Colaborador";
 
         List<Publicacao> publicacoes = publicacaoBean.getAll(page, size, username, role);
-
-        List<PublicacaoDTO> dtos = publicacoes.stream()
-                .map(Publicacao::toDTO)
-                .collect(Collectors.toList());
-
+        List<PublicacaoDTO> dtos = publicacoes.stream().map(Publicacao::toDTO).collect(Collectors.toList());
         return Response.ok(dtos).build();
     }
 
-    // EP15: Detalhes
     @GET
     @Path("{id}")
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getPublicacaoDetails(@PathParam("id") long id) throws MyEntityNotFoundException {
+        String username = securityContext.getUserPrincipal().getName();
         Publicacao p = publicacaoBean.findWithDetails(id);
 
         if (p == null) {
@@ -77,113 +69,79 @@ public class PublicacaoService {
         PublicacaoDetailDTO detailDTO = new PublicacaoDetailDTO(
                 p.getId(), p.getTitulo(), p.getDataPublicacao().toString(),
                 p.getTipo(), p.isConfidencial(), p.getComentarios().size(),
-                0.0, p.getVersion(), p.getResumo(), p.getPalavrasChave(), p.getAreaCientifica()
+                p.getMediaRatings(), p.getVersion(), p.getResumo(), p.getPalavrasChave(), p.getAreaCientifica()
         );
 
         detailDTO.setAutores(p.getAutores().stream().map(a -> a.getUsername()).collect(Collectors.toList()));
         detailDTO.setTags(p.getTags().stream().map(t -> t.getNome()).collect(Collectors.toList()));
         detailDTO.setComentarios(p.getComentarios().stream().map(c -> c.getTexto()).collect(Collectors.toList()));
 
+        int meuRating = 0;
+        if (p.getRatings() != null) {
+            meuRating = p.getRatings().stream()
+                    .filter(r -> r.getUser().getUsername().equals(username))
+                    .mapToInt(r -> r.getRating())
+                    .findFirst()
+                    .orElse(0);
+        }
+        detailDTO.setRatingUtilizador(meuRating);
+
         if (p.getDocumentos() != null && !p.getDocumentos().isEmpty()) {
             var docsDTO = p.getDocumentos().stream()
                     .map(doc -> new pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.DocumentoDTO(
-                            doc.getId(),
-                            doc.getFilename(),
-                            doc.getMimeType()))
+                            doc.getId(), doc.getFilename(), doc.getMimeType()))
                     .collect(Collectors.toList());
-
             detailDTO.setDocumentos(docsDTO);
         }
 
         return Response.ok(detailDTO).build();
     }
 
-    // --- NOVO ENDPOINT DE HISTÓRICO DA PUBLICAÇÃO ---
     @GET
     @Path("{id}/historico")
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
-    public Response getPublicacaoHistorico(
-            @PathParam("id") long id,
-            @QueryParam("page") @DefaultValue("1") int page,
-            @QueryParam("limit") @DefaultValue("10") int limit) throws MyEntityNotFoundException {
-        
-        // 1. Verificar se a publicação existe
+    public Response getPublicacaoHistorico(@PathParam("id") long id, @QueryParam("page") @DefaultValue("1") int page, @QueryParam("limit") @DefaultValue("10") int limit) throws MyEntityNotFoundException {
         Publicacao p = publicacaoBean.find(id);
-        if (p == null) {
-            throw new MyEntityNotFoundException("Publicação não encontrada.");
-        }
-
-        // 2. Obter totais para a paginação
+        if (p == null) throw new MyEntityNotFoundException("Publicação não encontrada.");
         long totalItems = activityLogBean.countPublicacaoLogs(id);
-
-        // 3. Buscar logs paginados
         var logs = activityLogBean.getPublicacaoLogs(id, page, limit);
         var dtos = ActivityLogDTO.from(logs);
-
-        // 4. Retornar PaginatedDTO
         return Response.ok(new PaginatedDTO<>(dtos, totalItems, page, limit)).build();
     }
-    // ------------------------------------------------
 
-    // EP16: Consultar "Minhas Publicações"
     @GET
     @Path("/me")
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getMyPublicacoes(@Context SecurityContext securityContext) {
         String username = securityContext.getUserPrincipal().getName();
-
         var publicacoes = publicacaoBean.getPublicacoesByAutor(username);
         var dtos = publicacoes.stream().map(Publicacao::toDTO).toList();
-
         return Response.ok(dtos).build();
     }
 
-    // EP17: Editar
-    // Não te esqueças de importar esta exceção no topo do ficheiro:
-    // import jakarta.persistence.OptimisticLockException;
     @PUT
     @Path("{id}")
     @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
     public Response update(@PathParam("id") Long id, PublicacaoDetailDTO pDTO) {
-        // 1. Obter Username
         String username = securityContext.getUserPrincipal().getName();
-
-        // 2. Calcular Role Manualmente (Tal como fizemos no upload, para ser seguro)
         String role = "";
         if (securityContext.isUserInRole("Administrador")) role = "Administrador";
         else if (securityContext.isUserInRole("Responsavel")) role = "Responsavel";
         else if (securityContext.isUserInRole("Colaborador")) role = "Colaborador";
 
         try {
-            // 3. Tentar atualizar
             publicacaoBean.update(id, pDTO, username, role);
-
-            // Sucesso
             return Response.ok().build();
-
         } catch (OptimisticLockException e) {
-            // ERRO DE CONFLITO (409)
-            // É este bloco que vai fazer o teu Frontend mostrar a mensagem correta sem fechar a janela
-            return Response.status(Response.Status.CONFLICT)
-                    .entity("Atenção: A publicação foi alterada por outro utilizador enquanto editavas.")
-                    .build();
-
+            return Response.status(Response.Status.CONFLICT).entity("Atenção: A publicação foi alterada por outro utilizador.").build();
         } catch (SecurityException e) {
-            // ERRO DE PERMISSÃO (403)
-            return Response.status(Response.Status.FORBIDDEN)
-                    .entity(e.getMessage())
-                    .build();
-
+            return Response.status(Response.Status.FORBIDDEN).entity(e.getMessage()).build();
         } catch (Exception e) {
-            // OUTROS ERROS (500)
-            e.printStackTrace(); // Fica no log do servidor
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity("Erro interno ao atualizar a publicação.")
-                    .build();
+            e.printStackTrace();
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity("Erro interno.").build();
         }
     }
 
-    // EP18: Visibilidade
     @PATCH
     @Path("{id}/visibilidade")
     @RolesAllowed({"Responsavel", "Administrador"})
@@ -192,29 +150,13 @@ public class PublicacaoService {
         return Response.ok().build();
     }
 
-    // EP20: Criar
     @POST
     @Path("/")
     @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
     public Response create(PublicacaoDetailDTO pDTO) {
         String username = securityContext.getUserPrincipal().getName();
-
-        // 1. Chama o Bean e recebe o objeto COMPLETO
-        Publicacao novaPub = publicacaoBean.create(
-                pDTO.getTitulo(),
-                pDTO.getDataPublicacao(),
-                pDTO.getTipo(),
-                pDTO.getResumo(),
-                pDTO.getPalavrasChave(),
-                pDTO.isConfidencial(),
-                username,
-                pDTO.getAreaCientifica()
-        );
-
-        // 2. Tira o ID da nova publicação e mete no DTO
+        Publicacao novaPub = publicacaoBean.create(pDTO.getTitulo(), pDTO.getDataPublicacao(), pDTO.getTipo(), pDTO.getResumo(), pDTO.getPalavrasChave(), pDTO.isConfidencial(), username, pDTO.getAreaCientifica());
         pDTO.setId(novaPub.getId());
-
-        // 3. Devolve o DTO ao cliente (IMPORTANTE: .entity(pDTO))
         return Response.status(Response.Status.CREATED).entity(pDTO).build();
     }
 
@@ -223,18 +165,16 @@ public class PublicacaoService {
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response delete(@PathParam("id") Long id) {
         String username = securityContext.getUserPrincipal().getName();
-
         String role = "";
         if (securityContext.isUserInRole("Administrador")) role = "Administrador";
         else if (securityContext.isUserInRole("Responsavel")) role = "Responsavel";
         else if (securityContext.isUserInRole("Colaborador")) role = "Colaborador";
 
         publicacaoBean.delete(id, username, role);
-
         return Response.ok().build();
     }
 
-    // ADICIONAR AUTOR
+    // --- CORREÇÃO DO ADICIONAR AUTOR (ERRO 3) ---
     @POST
     @Path("{id}/autores/{username}")
     @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
@@ -244,32 +184,38 @@ public class PublicacaoService {
             return Response.ok().build();
 
         } catch (EntityNotFoundException e) {
-            // Caso direto
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity("O utilizador '" + username + "' não existe.")
-                    .build();
+            return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
 
-        } catch (Exception e) {
-            // --- AQUI ESTÁ A CORREÇÃO ---
-            // Se for um EJB, o erro vem embrulhado em EJBException.
-            // Vamos verificar se a causa raiz foi "EntityNotFound"
-            if (e.getCause() instanceof EntityNotFoundException ||
-                    e.getMessage().contains("EntityNotFound")) {
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.CONFLICT).entity(e.getMessage()).build();
 
-                return Response.status(Response.Status.NOT_FOUND)
-                        .entity("O utilizador '" + username + "' não existe.")
-                        .build();
+        } catch (EJBException e) {
+            // Desenbrulhar a exceção para ver se é EntityNotFound
+            Throwable cause = getRootCause(e);
+            if (cause instanceof EntityNotFoundException) {
+                return Response.status(Response.Status.NOT_FOUND).entity(cause.getMessage()).build();
+            }
+            if (cause instanceof IllegalArgumentException) {
+                return Response.status(Response.Status.CONFLICT).entity(cause.getMessage()).build();
             }
 
-            // Caso seja outro erro qualquer (ex: erro de SQL)
-            e.printStackTrace(); // Log no servidor para tu veres
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity("Erro ao processar pedido: " + e.getMessage())
-                    .build();
+            e.printStackTrace();
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity("Erro interno: " + cause.getMessage()).build();
+        } catch (Exception e) {
+            e.printStackTrace();
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity("Erro desconhecido.").build();
         }
     }
 
-    // REMOVER AUTOR
+    // Método auxiliar para encontrar a exceção verdadeira
+    private Throwable getRootCause(Throwable e) {
+        Throwable cause = e.getCause();
+        if (cause != null && cause != e) {
+            return getRootCause(cause);
+        }
+        return e;
+    }
+
     @DELETE
     @Path("{id}/autores/{username}")
     @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
@@ -277,10 +223,6 @@ public class PublicacaoService {
         try {
             publicacaoBean.desassociarAutor(id, username);
             return Response.ok().build();
-        } catch (EntityNotFoundException e) {
-            return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
-        } catch (IllegalStateException e) { // Para o caso de ser o último autor
-            return Response.status(Response.Status.BAD_REQUEST).entity(e.getMessage()).build();
         } catch (Exception e) {
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
         }
@@ -288,22 +230,26 @@ public class PublicacaoService {
 
     @GET
     @Path("pesquisa")
-    public Response pesquisaAvancada(
-            @QueryParam("ano") Integer ano,
-            @QueryParam("autor") String autor,
-            @QueryParam("titulo") String titulo) {
-
+    public Response pesquisaAvancada(@QueryParam("ano") Integer ano, @QueryParam("autor") String autor, @QueryParam("titulo") String titulo) {
         String username = securityContext.getUserPrincipal().getName();
         String role = securityContext.isUserInRole("Administrador") ? "Administrador" :
-                securityContext.isUserInRole("Responsavel") ? "Responsavel" :
-                        "Colaborador";
-
+                securityContext.isUserInRole("Responsavel") ? "Responsavel" : "Colaborador";
         List<Publicacao> resultados = publicacaoBean.pesquisaAvancadaJPQL(ano, autor, titulo, username, role);
-
-        List<PublicacaoDTO> dtos = resultados.stream()
-                .map(Publicacao::toDTO)
-                .collect(Collectors.toList());
-
+        List<PublicacaoDTO> dtos = resultados.stream().map(Publicacao::toDTO).collect(Collectors.toList());
         return Response.ok(dtos).build();
+    }
+
+    @POST
+    @Path("{id}/ratings")
+    @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
+    public Response adicionarRating(@PathParam("id") Long id, pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.RatingDTO ratingDTO) {
+        String username = securityContext.getUserPrincipal().getName();
+        try {
+            publicacaoBean.adicionarRating(id, ratingDTO.getValue(), username);
+            return Response.ok().build();
+        } catch (Exception e) {
+            e.printStackTrace();
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
+        }
     }
 }
