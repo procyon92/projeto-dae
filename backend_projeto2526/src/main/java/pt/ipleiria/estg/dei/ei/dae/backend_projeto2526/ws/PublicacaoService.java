@@ -21,6 +21,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFou
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PaginatedDTO;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -233,14 +234,32 @@ public class PublicacaoService {
 
     @GET
     @Path("pesquisa")
-    public Response pesquisaAvancada(@QueryParam("ano") Integer ano, @QueryParam("autor") String autor, @QueryParam("titulo") String titulo, @QueryParam("areaCientifica") String areaCientifica) {
+    public Response pesquisaAvancada(
+            @QueryParam("autor") String autor,
+            @QueryParam("titulo") String titulo,
+            @QueryParam("areaCientifica") String areaCientifica,
+            @QueryParam("tags") String tags,                 // ex: "AI,ML,Java"
+            @QueryParam("keywords") String keywords,         // ex: "deep learning"
+            @QueryParam("dataInicio") String dataInicio,     // formato: yyyy-MM-dd
+            @QueryParam("dataFim") String dataFim) {
+
         String username = securityContext.getUserPrincipal().getName();
         String role = securityContext.isUserInRole("Administrador") ? "Administrador" :
                 securityContext.isUserInRole("Responsavel") ? "Responsavel" : "Colaborador";
-        List<Publicacao> resultados = publicacaoBean.pesquisaAvancadaJPQL(ano, autor, titulo, areaCientifica, username, role);
-        List<PublicacaoDTO> dtos = resultados.stream().map(Publicacao::toDTO).collect(Collectors.toList());
+
+        LocalDate inicio = dataInicio != null ? LocalDate.parse(dataInicio) : null;
+        LocalDate fim = dataFim != null ? LocalDate.parse(dataFim) : null;
+
+        List<Publicacao> resultados = publicacaoBean.pesquisaAvancadaJPQL(
+                autor, titulo, areaCientifica, tags, keywords, inicio, fim, username, role);
+
+        List<PublicacaoDTO> dtos = resultados.stream()
+                .map(Publicacao::toDTO)
+                .collect(Collectors.toList());
+
         return Response.ok(dtos).build();
     }
+
 
     @POST
     @Path("{id}/ratings")

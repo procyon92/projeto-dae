@@ -37,62 +37,58 @@
       <div class="card-body p-0">
 
         <div class="p-4 border-bottom bg-light">
-  
-  <!-- LINHA 1: FILTROS -->
-  <div class="row g-3 mb-3">
-    <div class="col-md-3">
-      <input
-        v-model="filtros.titulo"
-        type="text"
-        class="form-control"
-        placeholder="Título"
-      />
-    </div>
 
-    <div class="col-md-3">
-      <input
-        v-model="filtros.autor"
-        type="text"
-        class="form-control"
-        placeholder="Autor"
-      />
-    </div>
+          <!-- LINHA 1: TEXTO -->
+          <div class="row g-3 mb-3">
+            <div class="col-md-3">
+              <input v-model="filtros.titulo" type="text" class="form-control" placeholder="Título" />
+            </div>
 
-    <div class="col-md-2">
-      <input
-        v-model.number="filtros.ano"
-        type="number"
-        class="form-control"
-        placeholder="Ano"
-      />
-    </div>
+            <div class="col-md-3">
+              <input v-model="filtros.autor" type="text" class="form-control" placeholder="Autor" />
+            </div>
 
-    <div class="col-md-4">
-      <input
-        v-model="filtros.areaCientifica"
-        type="text"
-        class="form-control"
-        placeholder="Área Científica"
-      />
-    </div>
-  </div>
+            <div class="col-md-3">
+              <input v-model="filtros.areaCientifica" type="text" class="form-control" placeholder="Área Científica" />
+            </div>
 
-  <!-- LINHA 2: BOTÕES -->
-  <div class="row g-3">
-    <div class="col-md-3">
-      <button @click="pesquisar" class="btn btn-primary w-100">
-        <i class="bi bi-search me-1"></i> Pesquisar
-      </button>
-    </div>
+            <div class="col-md-3">
+              <input v-model="filtros.tags" type="text" class="form-control" placeholder="Tag" />
+            </div>
+          </div>
 
-    <div class="col-md-3">
-      <button @click="limparFiltros" class="btn btn-outline-secondary w-100">
-        Limpar
-      </button>
-    </div>
-  </div>
+          <!-- LINHA 2: DATAS -->
+          <div class="row g-3 mb-3">
+            <div class="col-md-3">
+              <input v-model="filtros.dataInicio" type="date" class="form-control" placeholder="Data Início" />
+            </div>
 
-</div>
+            <div class="col-md-3">
+              <input v-model="filtros.dataFim" type="date" class="form-control" placeholder="Data Fim" />
+            </div>
+
+            <div class="col-md-6">
+              <input v-model="filtros.keywords" type="text" class="form-control"
+                placeholder="Palavras-chave (ex: Java, Jakarta, Docker)" />
+            </div>
+          </div>
+
+          <!-- LINHA 3: BOTÕES -->
+          <div class="row g-3">
+            <div class="col-md-3">
+              <button @click="pesquisar" class="btn btn-primary w-100">
+                <i class="bi bi-search me-1"></i> Pesquisar
+              </button>
+            </div>
+
+            <div class="col-md-3">
+              <button @click="limparFiltros" class="btn btn-outline-secondary w-100">
+                Limpar
+              </button>
+            </div>
+          </div>
+
+        </div>
 
 
         <div v-if="loading" class="text-center py-5">
@@ -212,9 +208,13 @@ const messageType = ref("info");
 const filtros = ref({
   titulo: "",
   autor: "",
-  ano: null,
-  areaCientifica: ""
+  areaCientifica: "",
+  tags: "",
+  keywords: "",
+  dataInicio: "",
+  dataFim: ""
 });
+
 
 function podeGerir(pub) {
   if (!authStore.user) return false;
@@ -242,8 +242,9 @@ async function pesquisar() {
   try {
     const query = buildQueryParams();
 
-    const data = await $fetch(`${config.public.apiBase}/publicacoes/pesquisa?${query}`,{
-      headers: { Authorization: `Bearer ${authStore.token}` }}
+    const data = await $fetch(`${config.public.apiBase}/publicacoes/pesquisa?${query}`, {
+      headers: { Authorization: `Bearer ${authStore.token}` }
+    }
     );
     publicacoes.value = data;
   } catch (e) {
@@ -274,26 +275,36 @@ async function removerPublicacao(pub) {
 function buildQueryParams() {
   const params = new URLSearchParams();
 
+  // Texto
   if (filtros.value.titulo)
     params.append("titulo", filtros.value.titulo);
 
   if (filtros.value.autor)
     params.append("autor", filtros.value.autor);
 
-  if (filtros.value.ano)
-    params.append("ano", filtros.value.ano);
-
   if (filtros.value.areaCientifica)
     params.append("areaCientifica", filtros.value.areaCientifica);
 
+  if (filtros.value.tags)
+    params.append("tags", filtros.value.tags);
+
+  if (filtros.value.keywords)
+    params.append("keywords", palavrasChaveTexto.value);
+
+  if (filtros.value.dataInicio)
+    params.append("dataInicio", filtros.value.dataInicio);
+
+  if (filtros.value.dataFim)
+    params.append("dataFim", filtros.value.dataFim);
+
   return params.toString();
 }
+
 
 function limparFiltros() {
   filtros.value = {
     titulo: "",
     autor: "",
-    ano: null,
     areaCientifica: ""
   };
   fetchPublicacoes();
