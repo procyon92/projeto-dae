@@ -4,30 +4,51 @@ import { useAuthStore } from "./auth-store";
 export const useUsersStore = defineStore("users", {
   state: () => ({
     users: [],
+    // Metadados da lista principal de utilizadores
+    totalItems: 0,
+    totalPages: 0,
+    currentPage: 1,
+    itemsPerPage: 10
   }),
 
   actions: {
-    // 1. LISTAR (GET /api/utilizadores)
-    async fetchUsers() {
+    // 1. LISTAR COM PAGINAÇÃO
+    async fetchUsers(page = 1, limit = 10) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
 
       try {
-        const data = await $fetch(`${api}/utilizadores`, {
+        const response = await $fetch(`${api}/utilizadores`, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${authStore.token}`,
           },
+          query: {
+            page: page,
+            limit: limit
+          }
         });
-        this.users = data;
+
+        if (response.data && Array.isArray(response.data)) {
+            this.users = response.data;
+            this.totalItems = response.totalItems;
+            this.totalPages = response.totalPages;
+            this.currentPage = response.currentPage;
+            this.itemsPerPage = response.itemsPerPage;
+        } else if (Array.isArray(response)) {
+            this.users = response;
+            this.totalItems = response.length;
+            this.totalPages = 1;
+        }
+
       } catch (error) {
         console.error("Erro ao carregar utilizadores:", error);
         throw error;
       }
     },
 
-    // 2. CRIAR (POST /api/utilizadores)
+    // 2. CRIAR
     async createUser(userDTO) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
@@ -43,14 +64,13 @@ export const useUsersStore = defineStore("users", {
           body: userDTO,
         });
 
-        // Recarrega a lista para garantir integridade
-        await this.fetchUsers();
+        await this.fetchUsers(1, this.itemsPerPage);
       } catch (error) {
         throw error;
       }
     },
 
-    // 3. ATUALIZAR (PUT /api/utilizadores/{username})
+    // 3. ATUALIZAR
     async updateUser(userDTO) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
@@ -66,7 +86,6 @@ export const useUsersStore = defineStore("users", {
           body: userDTO,
         });
 
-        // Otimização: Atualiza localmente
         const index = this.users.findIndex(
           (u) => u.username === userDTO.username
         );
@@ -78,7 +97,7 @@ export const useUsersStore = defineStore("users", {
       }
     },
 
-    // 4. ALTERAR ESTADO (POST /api/utilizadores/{username}/status)
+    // 4. ALTERAR ESTADO
     async toggleUserStatus(username) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
@@ -92,7 +111,6 @@ export const useUsersStore = defineStore("users", {
           },
         });
 
-        // Atualização Otimista
         const user = this.users.find((u) => u.username === username);
         if (user) {
           user.active = !user.active;
@@ -103,7 +121,7 @@ export const useUsersStore = defineStore("users", {
       }
     },
 
-    // 5. REMOVER (DELETE /api/utilizadores/{username})
+    // 5. REMOVER
     async deleteUser(username) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
@@ -117,35 +135,45 @@ export const useUsersStore = defineStore("users", {
           },
         });
 
-        // Remove da lista local
-        this.users = this.users.filter((u) => u.username !== username);
+        await this.fetchUsers(this.currentPage, this.itemsPerPage);
+
       } catch (error) {
         console.error("Erro ao remover utilizador:", error);
         throw error;
       }
     },
 
-    // 6. HISTÓRICO DE UTILIZADOR (GET /api/utilizadores/{username}/historico)
-    async fetchUserHistory(username) {
+    // 6. HISTÓRICO (AGORA COM PAGINAÇÃO)
+    // Atualizámos para aceitar page/limit e devolver o objeto completo (PaginatedDTO)
+    async fetchUserHistory(username, page = 1, limit = 10) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
 
       try {
-        const logs = await $fetch(`${api}/utilizadores/${username}/historico`, {
+        // O backend agora espera ?page=X&limit=Y
+        const response = await $fetch(`${api}/utilizadores/${username}/historico`, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${authStore.token}`,
           },
+          query: {
+            page: page,
+            limit: limit
+          }
         });
-        return logs;
+        
+        // Retornamos a resposta completa (que contém { data: [...], totalItems: N, ... })
+        // O componente Vue será responsável por gerir o estado desta paginação específica
+        return response; 
+
       } catch (error) {
         console.error(`Erro ao carregar histórico de ${username}:`, error);
         throw error;
       }
     },
 
-    // 7. UPLOAD FOTO (ADMIN)
+    // 7. UPLOAD FOTO
     async uploadUserPhoto(username, file) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
@@ -160,11 +188,10 @@ export const useUsersStore = defineStore("users", {
           headers: {
             Authorization: `Bearer ${authStore.token}`,
           },
-          // Nota: Não definir Content-Type manual com FormData!
           body: formData,
         });
 
-        await this.fetchUsers();
+        await this.fetchUsers(this.currentPage, this.itemsPerPage);
       } catch (error) {
         console.error(`Erro ao fazer upload da foto de ${username}:`, error);
         throw error;
@@ -189,7 +216,7 @@ export const useUsersStore = defineStore("users", {
           body: formData,
         });
 
-        await this.fetchUsers();
+        await this.fetchUsers(1, this.itemsPerPage);
         return result;
       } catch (error) {
         console.error("Erro na importação CSV:", error);
@@ -197,14 +224,13 @@ export const useUsersStore = defineStore("users", {
       }
     },
 
-    // --- 9. MUDAR ROLE (NOVO - FASE 2, PASSO 5) ---
+    // 9. MUDAR ROLE
     async changeRole(username, newRole) {
       const authStore = useAuthStore();
       const config = useRuntimeConfig();
       const api = config.public.apiBase;
 
       try {
-        // Enviar o UserRoleDTO como JSON
         await $fetch(`${api}/utilizadores/${username}/role`, {
           method: "PATCH",
           headers: {
@@ -214,12 +240,8 @@ export const useUsersStore = defineStore("users", {
           body: { username: username, role: newRole },
         });
 
-        // Atualização Local (Reatividade)
-        // Encontramos o utilizador na lista em memória e atualizamos a role
         const index = this.users.findIndex((u) => u.username === username);
         if (index !== -1) {
-          // Criamos um novo objeto com os dados antigos + nova role
-          // Isto dispara a atualização da UI no Vue
           this.users[index] = { ...this.users[index], role: newRole };
         }
       } catch (error) {
@@ -227,7 +249,6 @@ export const useUsersStore = defineStore("users", {
         throw error;
       }
     },
-    // ----------------------------------------------
 
     getUserByUsername(username) {
       return this.users.find((u) => u.username === username);

@@ -34,7 +34,7 @@
           <div class="d-flex align-items-center justify-content-between">
             <div>
               <h6 class="mb-1 text-white-50">Total de Registos</h6>
-              <h3 class="fw-bold mb-0">{{ logs ? logs.length : 0 }}</h3>
+              <h3 class="fw-bold mb-0">{{ totalItems }}</h3>
             </div>
             <div class="fs-1 opacity-25">
               <i class="bi bi-database-fill"></i>
@@ -126,9 +126,53 @@
           </table>
         </div>
       </div>
-      <div class="card-footer bg-light py-2 text-center text-muted small">
-        A mostrar todos os registos do sistema.
+      
+      <div class="card-footer bg-light border-top py-3" v-if="!pending && !error">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          
+          <small class="text-muted text-nowrap">
+            A mostrar <strong>{{ logs.length }}</strong> de <strong>{{ totalItems }}</strong> registos
+          </small>
+
+          <nav v-if="totalPages > 1" aria-label="Navegação de histórico">
+            <ul class="pagination pagination-sm mb-0">
+              
+              <li class="page-item" :class="{ disabled: currentPage === 1 }">
+                <button 
+                  class="page-link" 
+                  @click="changePage(currentPage - 1)"
+                  aria-label="Anterior"
+                >
+                  <i class="bi bi-chevron-left"></i>
+                </button>
+              </li>
+
+              <li 
+                v-for="p in visiblePages" 
+                :key="p" 
+                class="page-item" 
+                :class="{ active: p === currentPage }"
+              >
+                <button class="page-link" @click="changePage(p)">
+                  {{ p }}
+                </button>
+              </li>
+
+              <li class="page-item" :class="{ disabled: currentPage === totalPages }">
+                <button 
+                  class="page-link" 
+                  @click="changePage(currentPage + 1)"
+                  aria-label="Próximo"
+                >
+                  <i class="bi bi-chevron-right"></i>
+                </button>
+              </li>
+
+            </ul>
+          </nav>
+        </div>
       </div>
+
     </div>
   </div>
 </template>
@@ -136,7 +180,6 @@
 <script setup>
 import { useAuthStore } from "~/stores/auth-store";
 
-// Middleware e Metadados
 definePageMeta({ middleware: "auth" });
 useHead({ title: "Histórico Global" });
 
@@ -144,14 +187,17 @@ const authStore = useAuthStore();
 const config = useRuntimeConfig();
 const router = useRouter();
 
-// Validação de Acesso
 if (!authStore.isAdmin) {
   router.push("/");
 }
 
-// Fetch Data
+// --- ESTADO DA PAGINAÇÃO ---
+const page = ref(1);
+const limit = ref(20); // Logs merecem listas maiores
+
+// --- FETCH COM REATIVIDADE AUTOMÁTICA ---
 const {
-  data: logs,
+  data: response, // Recebe o DTO completo
   pending,
   error,
   refresh,
@@ -159,11 +205,59 @@ const {
   headers: {
     Authorization: `Bearer ${authStore.token}`,
   },
+  // O Nuxt refaz o pedido se 'page' ou 'limit' mudarem
+  query: {
+    page: page,
+    limit: limit
+  },
   key: "global-history",
-  lazy: true,
+  watch: [page] // Forçar observação explícita
 });
 
-// --- HELPERS (Igual ao ActivityLogTable.vue) ---
+// --- COMPUTED PROPERTIES (Extrair dados do DTO) ---
+// O backend agora devolve { data: [], totalItems: X, ... }
+// Precisamos de extrair isso para variáveis usáveis
+
+const logs = computed(() => {
+  if (response.value && response.value.data) {
+    return response.value.data;
+  }
+  return [];
+});
+
+const totalItems = computed(() => response.value?.totalItems || 0);
+const totalPages = computed(() => response.value?.totalPages || 1);
+const currentPage = computed(() => response.value?.currentPage || 1);
+
+// Calcular páginas visíveis (Para não mostrar 100 botões se houver 100 páginas)
+const visiblePages = computed(() => {
+  const current = currentPage.value;
+  const total = totalPages.value;
+  const delta = 2; // Quantas páginas mostrar antes e depois da atual
+  
+  let start = Math.max(1, current - delta);
+  let end = Math.min(total, current + delta);
+
+  const pages = [];
+  for (let i = start; i <= end; i++) {
+    pages.push(i);
+  }
+  return pages;
+});
+
+// --- ACTIONS ---
+
+function changePage(newPage) {
+  if (newPage >= 1 && newPage <= totalPages.value) {
+    page.value = newPage;
+    // Scroll para o topo para melhor UX
+    if (process.client) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+}
+
+// --- HELPERS VISUAIS (Inalterados) ---
 
 function formatType(type) {
   if (!type) return "N/A";
@@ -186,22 +280,18 @@ function getBadgeClass(type) {
 
   const t = type.toUpperCase();
 
-  // Verde: Uploads/Criação
   if (t.includes("UPLOAD") || t.includes("CRIACAO")) {
     return baseClass + "bg-success bg-opacity-10 text-success border-success";
   }
 
-  // Amarelo: Edições
   if (t.includes("EDICAO") || t.includes("UPDATE")) {
     return baseClass + "bg-warning bg-opacity-10 text-warning border-warning";
   }
 
-  // Vermelho: Remoções
   if (t.includes("REMOCAO") || t.includes("DELETE")) {
     return baseClass + "bg-danger bg-opacity-10 text-danger border-danger";
   }
 
-  // Cinzento: Sistema/Login
   return (
     baseClass + "bg-secondary bg-opacity-10 text-secondary border-secondary"
   );
@@ -224,5 +314,9 @@ function getBadgeClass(type) {
 
 .table > :not(caption) > * > * {
   padding: 1rem 0.5rem;
+}
+
+.page-link {
+  cursor: pointer;
 }
 </style>

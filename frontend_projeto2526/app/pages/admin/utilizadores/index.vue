@@ -189,12 +189,55 @@
         </div>
       </div>
 
-      <div class="card-footer bg-light border-top text-end py-2">
-        <small class="text-muted"
-          >Total:
-          <strong>{{ usersStore.users.length }}</strong> utilizadores</small
-        >
+      <div class="card-footer bg-light border-top py-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          
+          <small class="text-muted text-nowrap">
+            Total: <strong>{{ usersStore.totalItems }}</strong> registos 
+            <span v-if="usersStore.totalPages > 1" class="d-none d-sm-inline">
+              (Pág. {{ usersStore.currentPage }} de {{ usersStore.totalPages }})
+            </span>
+          </small>
+
+          <nav v-if="usersStore.totalPages > 1" aria-label="Navegação de página">
+            <ul class="pagination pagination-sm mb-0">
+              
+              <li class="page-item" :class="{ disabled: usersStore.currentPage === 1 }">
+                <button 
+                  class="page-link" 
+                  @click="changePage(usersStore.currentPage - 1)"
+                  aria-label="Anterior"
+                >
+                  <i class="bi bi-chevron-left"></i>
+                </button>
+              </li>
+
+              <li 
+                v-for="page in usersStore.totalPages" 
+                :key="page" 
+                class="page-item" 
+                :class="{ active: page === usersStore.currentPage }"
+              >
+                <button class="page-link" @click="changePage(page)">
+                  {{ page }}
+                </button>
+              </li>
+
+              <li class="page-item" :class="{ disabled: usersStore.currentPage === usersStore.totalPages }">
+                <button 
+                  class="page-link" 
+                  @click="changePage(usersStore.currentPage + 1)"
+                  aria-label="Próximo"
+                >
+                  <i class="bi bi-chevron-right"></i>
+                </button>
+              </li>
+
+            </ul>
+          </nav>
+        </div>
       </div>
+
     </div>
   </div>
 </template>
@@ -225,19 +268,38 @@ onMounted(async () => {
     return;
   }
 
+  // Carrega a página 1 ao iniciar
+  await loadData(1);
+});
+
+// Nova função para gerir a mudança de página
+async function changePage(page) {
+  // Proteção contra cliques inválidos
+  if (page < 1 || page > usersStore.totalPages || page === usersStore.currentPage) {
+    return;
+  }
+  await loadData(page);
+}
+
+// Wrapper para carregar dados e gerir estado de loading
+async function loadData(page) {
+  loading.value = true;
   try {
-    // Carrega a lista.
-    await usersStore.fetchUsers();
+    await usersStore.fetchUsers(page);
+    // Scroll suave para o topo da tabela após mudar de página
+    if (page !== 1 && process.client) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   } catch (e) {
     console.error(e);
-    message.value = "Não foi possível carregar a lista de utilizadores.";
-    messageType.value = "danger";
+    showFeedback("Não foi possível carregar a lista de utilizadores.", "danger");
   } finally {
     loading.value = false;
   }
-});
+}
 
-// Helper para Iniciais
+// ... Resto das funções auxiliares (iguais ao teu código original) ...
+
 function getInitials(name) {
   if (!name) return "?";
   const parts = name.split(" ");
@@ -245,7 +307,6 @@ function getInitials(name) {
   return parts[0].charAt(0).toUpperCase(); 
 }
 
-// Estilização das Roles
 function getRoleBadgeClass(role) {
   const r = role ? role.toLowerCase() : "";
   if (r.includes("admin")) return "badge rounded-pill bg-primary bg-gradient";
@@ -263,11 +324,7 @@ async function toggleStatus(user) {
 }
 
 async function deleteUser(user) {
-  if (
-    !confirm(
-      `Atenção: Vai remover o utilizador "${user.name}".\n\nDeseja continuar?`,
-    )
-  ) {
+  if (!confirm(`Atenção: Vai remover o utilizador "${user.name}".\n\nDeseja continuar?`)) {
     return;
   }
 

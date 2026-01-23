@@ -126,7 +126,7 @@
                 </div>
                 <div>
                   <h6 class="text-muted small mb-0">Total Publicações</h6>
-                  <h3 class="fw-bold mb-0">0</h3>
+                  <h3 class="fw-bold mb-0">0</h3> 
                 </div>
               </div>
             </div>
@@ -135,11 +135,11 @@
             <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
               <div class="d-flex align-items-center">
                 <div class="bg-info bg-opacity-10 text-info p-3 rounded-3 me-3">
-                  <i class="bi bi-calendar-check-fill fs-4"></i>
+                  <i class="bi bi-list-check fs-4"></i>
                 </div>
                 <div>
-                  <h6 class="text-muted small mb-0">Último Acesso</h6>
-                  <h5 class="fw-bold mb-0">--</h5>
+                  <h6 class="text-muted small mb-0">Atividade Registada</h6>
+                  <h5 class="fw-bold mb-0">{{ totalItems }} ações</h5>
                 </div>
               </div>
             </div>
@@ -152,11 +152,13 @@
           </div>
           
           <div class="card-body p-0">
-             <ActivityLogTable :logs="logs" />
-          </div>
-          
-          <div class="card-footer bg-light text-center py-3" v-if="logs.length > 10">
-              <small class="text-muted">A mostrar os últimos registos.</small>
+             <ActivityLogTable 
+                :logs="logs" 
+                :total-items="totalItems"
+                :total-pages="totalPages"
+                :current-page="currentPage"
+                @change-page="handlePageChange"
+             />
           </div>
         </div>
 
@@ -173,47 +175,58 @@ definePageMeta({ middleware: "auth" });
 useHead({ title: 'Detalhes do Utilizador' });
 
 const route = useRoute();
-const router = useRouter(); // Importante para o redirecionamento
+const router = useRouter();
 const authStore = useAuthStore();
 const usersStore = useUsersStore();
 const config = useRuntimeConfig();
 
 const username = route.params.username;
 
-// --- PROTEÇÃO DE ROTA (NOVO) ---
-// Se o username da rota for o meu próprio, redireciona para a lista
-// ou para a página "Meu Perfil" se a tiveres criada.
+// --- PROTEÇÃO DE ROTA ---
 if (authStore.user && authStore.user.username === username) {
-    // router.push('/admin/perfil'); // Se tiveres uma página "Meu Perfil"
-    router.push('/admin/utilizadores'); // Caso contrário, volta à lista
+    router.push('/admin/utilizadores');
 }
-// -------------------------------
 
 const actionLoading = ref(false);
-const logs = ref([]); 
 
-// Fetch dos dados do Utilizador
-// (Nota: O código abaixo só corre se não houver redirecionamento acima)
+// --- FETCH DADOS UTILIZADOR ---
 const { data: user, pending, error, refresh } = await useFetch(`${config.public.apiBase}/utilizadores/${username}`, {
   headers: { Authorization: `Bearer ${authStore.token}` },
-  key: username,
+  key: `user-${username}`,
   lazy: true
 });
+
+// --- LÓGICA DE PAGINAÇÃO DO HISTÓRICO ---
+const page = ref(1);
+const limit = ref(5); // 5 registos por página é suficiente para este widget
+
+// Usamos useAsyncData com watch para reagir à mudança de página
+const { data: historyResponse } = await useAsyncData(
+  `history-${username}`,
+  () => usersStore.fetchUserHistory(username, page.value, limit.value),
+  { 
+    watch: [page], // Re-executa quando 'page' muda
+    lazy: true     // Não bloqueia o carregamento inicial da página
+  }
+);
+
+// Extração segura dos dados do DTO (Computed)
+const logs = computed(() => historyResponse.value?.data || []);
+const totalItems = computed(() => historyResponse.value?.totalItems || 0);
+const totalPages = computed(() => historyResponse.value?.totalPages || 1);
+const currentPage = computed(() => historyResponse.value?.currentPage || 1);
+
+// Função chamada pelo componente filho ActivityLogTable
+function handlePageChange(newPage) {
+  page.value = newPage;
+  // Opcional: Não fazer scroll para o topo da página toda, pois é um widget lateral
+}
+
+// --- HELPER PROPERTIES ---
 
 const photoUrl = computed(() => {
     if(!user.value || !user.value.photo) return null;
     return `${config.public.apiBase}/utilizadores/${username}/foto?v=${user.value.photo}`;
-});
-
-onMounted(async () => {
-    // Dupla verificação no mount para garantir
-    if (authStore.user && authStore.user.username === username) return;
-
-    try {
-        logs.value = await usersStore.fetchUserHistory(username);
-    } catch (e) {
-        console.error("Erro ao carregar histórico:", e);
-    }
 });
 
 function handleImageError(e) {
