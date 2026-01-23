@@ -11,16 +11,14 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.persistence.OptimisticLockException;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ActivityLogDTO;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDTO;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.*;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.ActivityLogBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.PublicacaoBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PaginatedDTO;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -60,11 +58,11 @@ public class PublicacaoService {
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getPublicacaoDetails(@PathParam("id") long id) throws MyEntityNotFoundException {
         String username = securityContext.getUserPrincipal().getName();
-        Publicacao p = publicacaoBean.findWithDetails(id);
+        boolean isPrivileged = securityContext.isUserInRole("Administrador") ||
+                securityContext.isUserInRole("Responsavel");
 
-        if (p == null) {
-            throw new MyEntityNotFoundException("Publicação não encontrada");
-        }
+        Publicacao p = publicacaoBean.findWithDetails(id);
+        if (p == null) throw new MyEntityNotFoundException("Publicação não encontrada");
 
         PublicacaoDetailDTO detailDTO = new PublicacaoDetailDTO(
                 p.getId(), p.getTitulo(), p.getDataPublicacao().toString(),
@@ -74,7 +72,19 @@ public class PublicacaoService {
 
         detailDTO.setAutores(p.getAutores().stream().map(a -> a.getUsername()).collect(Collectors.toList()));
         detailDTO.setTags(p.getTags().stream().map(t -> t.getNome()).collect(Collectors.toList()));
-        detailDTO.setComentarios(p.getComentarios().stream().map(c -> c.getTexto()).collect(Collectors.toList()));
+        List<ComentarioDTO> comentariosFiltrados = p.getComentarios().stream()
+                .filter(c ->
+                        c.isVisibilidade() ||             // Regra: Comentário é público
+                                isPrivileged ||                   // Regra: User é Admin/Responsável
+                                c.getUser().getUsername().equals(username) // Regra: User é o dono do comentário
+                )
+                .map(c -> c.toDTO())
+                .collect(Collectors.toList());
+
+        detailDTO.setComentarios(comentariosFiltrados);
+
+        var logs = activityLogBean.getPublicacaoLogs(id, 1, 50);
+        detailDTO.setLogs(ActivityLogDTO.from(logs));
 
         int meuRating = 0;
         if (p.getRatings() != null) {
@@ -230,14 +240,32 @@ public class PublicacaoService {
 
     @GET
     @Path("pesquisa")
-    public Response pesquisaAvancada(@QueryParam("ano") Integer ano, @QueryParam("autor") String autor, @QueryParam("titulo") String titulo) {
+    public Response pesquisaAvancada(
+            @QueryParam("autor") String autor,
+            @QueryParam("titulo") String titulo,
+            @QueryParam("areaCientifica") String areaCientifica,
+            @QueryParam("tags") String tags,                 // ex: "AI,ML,Java"
+            @QueryParam("keywords") String keywords,         // ex: "deep learning"
+            @QueryParam("dataInicio") String dataInicio,     // formato: yyyy-MM-dd
+            @QueryParam("dataFim") String dataFim) {
+
         String username = securityContext.getUserPrincipal().getName();
         String role = securityContext.isUserInRole("Administrador") ? "Administrador" :
                 securityContext.isUserInRole("Responsavel") ? "Responsavel" : "Colaborador";
-        List<Publicacao> resultados = publicacaoBean.pesquisaAvancadaJPQL(ano, autor, titulo, username, role);
-        List<PublicacaoDTO> dtos = resultados.stream().map(Publicacao::toDTO).collect(Collectors.toList());
+
+        LocalDate inicio = dataInicio != null ? LocalDate.parse(dataInicio) : null;
+        LocalDate fim = dataFim != null ? LocalDate.parse(dataFim) : null;
+
+        List<Publicacao> resultados = publicacaoBean.pesquisaAvancadaJPQL(
+                autor, titulo, areaCientifica, tags, keywords, inicio, fim, username, role);
+
+        List<PublicacaoDTO> dtos = resultados.stream()
+                .map(Publicacao::toDTO)
+                .collect(Collectors.toList());
+
         return Response.ok(dtos).build();
     }
+
 
     @POST
     @Path("{id}/ratings")

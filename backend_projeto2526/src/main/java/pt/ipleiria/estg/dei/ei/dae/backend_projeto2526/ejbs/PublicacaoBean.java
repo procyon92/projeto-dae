@@ -11,7 +11,9 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.*;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Stateless
 public class PublicacaoBean {
@@ -187,34 +189,97 @@ public class PublicacaoBean {
         }
     }
 
-    public List<Publicacao> pesquisaAvancadaJPQL(Integer ano, String autor, String titulo, String username, String role) {
+    public List<Publicacao> pesquisaAvancadaJPQL(
+            String autor,
+            String titulo,
+            String areaCientifica,
+            String tags,
+            String keywords,
+            LocalDate dataInicio,
+            LocalDate dataFim,
+            String username,
+            String role) {
+
         boolean isGestor = "Administrador".equalsIgnoreCase(role) || "Responsavel".equalsIgnoreCase(role);
 
-        StringBuilder jpql = new StringBuilder("SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores WHERE 1=1");
+        StringBuilder jpql = new StringBuilder(
+                "SELECT DISTINCT p FROM Publicacao p " +
+                        "LEFT JOIN p.autores a " +
+                        "LEFT JOIN p.tags t " +
+                        "WHERE 1=1"
+        );
 
-        if (ano != null) jpql.append(" AND p.dataPublicacao BETWEEN :inicioAno AND :fimAno");
-        if (autor != null && !autor.isBlank()) jpql.append(" AND EXISTS (SELECT a FROM p.autores a WHERE LOWER(a.username) LIKE :autor)");
-        if (titulo != null && !titulo.isBlank()) jpql.append(" AND LOWER(p.titulo) LIKE :titulo");
+
+        if (autor != null && !autor.isBlank()) {
+            jpql.append(" AND LOWER(a.username) LIKE :autor");
+        }
+
+        if (titulo != null && !titulo.isBlank()) {
+            jpql.append(" AND LOWER(p.titulo) LIKE :titulo");
+        }
+
+        if (areaCientifica != null && !areaCientifica.isBlank()) {
+            jpql.append(" AND LOWER(p.areaCientifica) LIKE :areaCientifica");
+        }
+
+        if (tags != null && !tags.isBlank()) {
+            jpql.append(" AND LOWER(t.nome) IN :tags");
+        }
+
+        if (keywords != null && !keywords.isBlank()) {
+            jpql.append(" AND LOWER(p.palavrasChave) LIKE :keywords");
+        }
+
+        if (dataInicio != null) {
+            jpql.append(" AND p.dataPublicacao >= :dataInicio");
+        }
+        if (dataFim != null) {
+            jpql.append(" AND p.dataPublicacao <= :dataFim");
+        }
 
         if (!isGestor) {
-            jpql.append(" AND (p.confidencial = false OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username))");
+            jpql.append(" AND (p.confidencial = false OR a.username = :username)");
         }
+
         jpql.append(" ORDER BY p.dataPublicacao DESC");
 
         TypedQuery<Publicacao> query = em.createQuery(jpql.toString(), Publicacao.class);
 
-        if (ano != null) {
-            query.setParameter("inicioAno", LocalDate.of(ano, 1, 1));
-            query.setParameter("fimAno", LocalDate.of(ano, 12, 31));
+        if (autor != null && !autor.isBlank()) {
+            query.setParameter("autor", "%" + autor.toLowerCase() + "%");
         }
-        if (autor != null && !autor.isBlank()) query.setParameter("autor", "%" + autor.toLowerCase() + "%");
-        if (titulo != null && !titulo.isBlank()) query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
+
+        if (titulo != null && !titulo.isBlank()) {
+            query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
+        }
+
+        if (areaCientifica != null && !areaCientifica.isBlank()) {
+            query.setParameter("areaCientifica", "%" + areaCientifica.toLowerCase() + "%");
+        }
+
+        if (tags != null && !tags.isBlank()) {
+            List<String> listaTags = Arrays.stream(tags.split(","))
+                    .map(String::trim)
+                    .map(String::toLowerCase)
+                    .collect(Collectors.toList());
+            query.setParameter("tags", listaTags);
+        }
+
+        if (keywords != null && !keywords.isBlank()) {
+            query.setParameter("keywords", "%" + keywords.toLowerCase() + "%");
+        }
+
+        if (dataInicio != null) query.setParameter("dataInicio", dataInicio);
+        if (dataFim != null) query.setParameter("dataFim", dataFim);
+
         if (!isGestor) query.setParameter("username", username);
 
         List<Publicacao> results = query.getResultList();
-        results.forEach(p -> Hibernate.initialize(p.getRatings())); // Inicializar ratings na pesquisa
+        results.forEach(p -> Hibernate.initialize(p.getRatings()));
+
         return results;
     }
+
 
     public void associarAutor(Long idPublicacao, String usernameAutor) {
         Publicacao p = em.find(Publicacao.class, idPublicacao);
