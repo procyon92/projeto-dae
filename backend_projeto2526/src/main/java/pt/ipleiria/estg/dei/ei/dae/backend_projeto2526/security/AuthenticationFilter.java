@@ -2,14 +2,13 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security;
 
 import io.jsonwebtoken.Jwts;
 import jakarta.annotation.Priority;
-import jakarta.annotation.security.PermitAll; // <--- NOVO
+import jakarta.annotation.security.PermitAll;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.NotAuthorizedException;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
-import jakarta.ws.rs.container.ResourceInfo; // <--- NOVO
-import jakarta.ws.rs.core.Context; // <--- NOVO
+import jakarta.ws.rs.container.ResourceInfo;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
@@ -18,45 +17,40 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.UserBean;
 
 import javax.crypto.SecretKey;
 import java.security.Principal;
+import java.util.logging.Logger;
 
 @Provider
 @Authenticated
 @Priority(Priorities.AUTHENTICATION)
 public class AuthenticationFilter implements ContainerRequestFilter {
 
+    private static final Logger logger = Logger.getLogger(AuthenticationFilter.class.getName());
+
     @Inject
     private UserBean userBean;
 
-    @Context // <--- INJEÇÃO NECESSÁRIA PARA SABER QUAL O MÉTODO DESTINO
+    @Context
     private ResourceInfo resourceInfo;
 
     @Override
     public void filter(ContainerRequestContext requestContext) {
 
         // --- 0. REGRA DE EXCEÇÃO (PermitAll) ---
-        // Se o método (ex: downloadPhoto) tiver @PermitAll, ignoramos a autenticação.
-        // Isto resolve o problema das imagens no browser (NS_BINDING_ABORTED).
         if (resourceInfo.getResourceMethod().isAnnotationPresent(PermitAll.class) ||
             resourceInfo.getResourceClass().isAnnotationPresent(PermitAll.class)) {
-            return; // Sai do filtro e deixa passar
+            return;
         }
-        // ---------------------------------------
 
-        // 1. Obter o cabeçalho Authorization
         String authHeader = requestContext.getHeaderString(HttpHeaders.AUTHORIZATION);
 
-        // 2. Validar se existe e começa por "Bearer "
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            // Nota: Usamos abortWith em vez de lançar exceção para garantir resposta JSON limpa se necessário
             requestContext.abortWith(Response.status(Response.Status.UNAUTHORIZED).build());
             return;
         }
 
-        // 3. Extrair o token
         String token = authHeader.substring("Bearer ".length()).trim();
 
         try {
-            // 4. Validar o token (Assinatura e Expiração)
             SecretKey key = TokenIssuer.getSecretKey();
 
             var claims = Jwts.parser()
@@ -66,20 +60,18 @@ public class AuthenticationFilter implements ContainerRequestFilter {
                     .getPayload();
 
             String username = claims.getSubject();
-            String role = claims.get("role", String.class);
+            String roleFromToken = claims.get("role", String.class); // Role que vem no JWT
 
             // --- NIVEL 2 DE SEGURANÇA (ZOMBIE TOKEN KILLER) ---
             if (!userBean.isUserActive(username)) {
-                System.err.println("[SECURITY ALERT] Tentativa de acesso de utilizador inativo: " + username);
+                logger.warning("[SECURITY ALERT] Tentativa de acesso de conta suspensa: " + username);
                 requestContext.abortWith(
                         Response.status(Response.Status.UNAUTHORIZED)
-                                .entity("A sua conta foi desativada ou não existe.")
+                                .entity("A sua conta encontra-se suspensa.")
                                 .build());
                 return;
             }
-            // ---------------------------------------------------
 
-            // 5. Redefinir o SecurityContext
             final SecurityContext currentSecurityContext = requestContext.getSecurityContext();
 
             requestContext.setSecurityContext(new SecurityContext() {
@@ -90,7 +82,15 @@ public class AuthenticationFilter implements ContainerRequestFilter {
 
                 @Override
                 public boolean isUserInRole(String roleToCheck) {
-                    return role.equals(roleToCheck.trim());
+                    // Reforço: Verificação nula e trim rigoroso
+                    if (roleFromToken == null) return false;
+                    
+                    boolean hasRole = roleFromToken.equalsIgnoreCase(roleToCheck.trim());
+                    
+                    // DEBUG SÉNIOR: Descomenta a linha abaixo para ver no terminal exatamente o que o JAX-RS está a validar
+                    // logger.info("Checking role: " + roleFromToken + " against " + roleToCheck + " -> Result: " + hasRole);
+                    
+                    return hasRole;
                 }
 
                 @Override
@@ -105,9 +105,8 @@ public class AuthenticationFilter implements ContainerRequestFilter {
             });
 
         } catch (Exception e) {
-            System.err.println("Autenticação falhou: " + e.getMessage());
-            requestContext.abortWith(
-                    Response.status(Response.Status.UNAUTHORIZED).build());
+            logger.severe("Falha crítica no filtro de autenticação: " + e.getMessage());
+            requestContext.abortWith(Response.status(Response.Status.UNAUTHORIZED).build());
         }
     }
 }
