@@ -88,4 +88,17 @@ public class Tag extends Versionable implements Serializable {
     public void removePublicacao(Publicacao publicacao) {
         this.publicacoes.remove(publicacao);
     }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Tag tag = (Tag) o;
+        return id == tag.id; // As tags são iguais se o ID for igual
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
 }

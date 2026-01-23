@@ -3,6 +3,7 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos;
 import org.hibernate.Hibernate; 
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -13,6 +14,7 @@ public class UserDTO implements Serializable {
     private String email;
     private String role; 
     private boolean active;
+    private List<TagDTO> subscribedTags = new ArrayList<>();
     
     // --- NOVO CAMPO ---
     private String photo; 
@@ -21,7 +23,6 @@ public class UserDTO implements Serializable {
     public UserDTO() {
     }
 
-    // --- Construtor Atualizado ---
     public UserDTO(String username, String name, String email, String role, boolean active, String photo) {
         this.username = username;
         this.name = name;
@@ -31,15 +32,34 @@ public class UserDTO implements Serializable {
         this.photo = photo;
     }
 
+    // --- Construtor Atualizado ---
+    public UserDTO(String username, String name, String email, String role, boolean active, String photo, List<TagDTO> subscribedTags) {
+        this.username = username;
+        this.name = name;
+        this.email = email;
+        this.role = role;
+        this.active = active;
+        this.photo = photo;
+        this.subscribedTags = subscribedTags;
+    }
+
     // --- Conversão Entity -> DTO ---
     public static UserDTO from(User user) {
+        List<TagDTO> tagsDTO = new ArrayList<>();
+        if (user.getSubscribedTags() != null) {
+            tagsDTO = user.getSubscribedTags().stream()
+                    .map(tag -> new TagDTO(tag.getId(), tag.getNome()))
+                    .collect(Collectors.toList());
+        }
+
         return new UserDTO(
                 user.getUsername(),
                 user.getName(),
                 user.getEmail(),
                 Hibernate.getClass(user).getSimpleName(), 
                 user.isActive(),
-                user.getPhoto() // Mapeia o nome do ficheiro da Entidade para o DTO
+                user.getPhoto(), // Mapeia o nome do ficheiro da Entidade para o DTO
+                tagsDTO
         );
     }
 
