@@ -38,7 +38,7 @@
     </div>
 
     <div v-else>
-      <div class="row g-4">
+      <div class="row g-4 align-items-start">
         <div class="col-lg-4">
           <div class="card border-0 shadow-lg rounded-4 overflow-hidden h-100">
             <div
@@ -346,6 +346,14 @@
                     Enviar
                   </button>
                 </div>
+                <div v-if="selectedFile" class="mt-2 text-muted small">
+                  <i class="bi bi-file-earmark-check text-success me-1"></i>
+                  Selecionado: <strong>{{ selectedFile.name }}</strong>
+                  ({{ (selectedFile.size / 1024).toFixed(2) }} KB)
+                  <button @click="clearSelection" class="btn btn-link btn-sm text-danger p-0 ms-2" style="text-decoration: none">
+                    (Cancelar)
+                  </button>
+                </div>
               </div>
               <div
                 v-if="publicacao.documentos?.length > 0"
@@ -419,11 +427,9 @@
             </div>
             <div class="card-body p-4 pt-0">
               <div class="d-flex gap-3 mb-4">
-                <div
-                  class="bg-primary bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center"
-                  style="width: 45px; height: 45px; min-width: 45px"
-                >
-                  <i class="bi bi-person-fill text-primary fs-5"></i>
+                <div class="bg-primary bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center overflow-hidden shadow-sm" style="width: 45px; height: 45px; min-width: 45px;">
+                  <img v-if="authStore.userPhotoUrl" :src="authStore.userPhotoUrl" class="w-100 h-100 object-fit-cover" alt="Me">
+                  <i v-else class="bi bi-person-fill text-primary fs-5"></i>
                 </div>
                 <div class="input-group">
                   <input
@@ -445,22 +451,51 @@
                   </button>
                 </div>
               </div>
-              <div
-                v-for="(com, idx) in publicacao.comentarios"
-                :key="idx"
-                class="d-flex mb-3"
-              >
-                <div
-                  class="bg-light rounded-circle d-flex align-items-center justify-content-center me-3 shadow-sm"
-                  style="width: 40px; height: 40px; min-width: 40px"
-                >
-                  <i class="bi bi-person text-secondary"></i>
+              <div v-for="(com, idx) in comentariosPaginados" :key="idx" class="d-flex mb-3">
+                <div class="me-3 position-relative">
+                  <img v-if="com.hasFoto"
+                       :src="`${config.public.apiBase}/utilizadores/${com.username}/foto?v=${Date.now()}`"
+                       @error="com.hasFoto = false"
+                       class="rounded-circle border shadow-sm object-fit-cover avatar-img"
+                       style="width: 40px; height: 40px; min-width: 40px;"
+                       alt="Author">
+                  <div v-else
+                       class="bg-info bg-opacity-25 text-info-emphasis border border-white rounded-circle d-flex align-items-center justify-content-center shadow-sm fw-bold"
+                       style="width: 40px; height: 40px; min-width: 40px; font-size: 1.1rem;"
+                       :title="com.username">
+                    {{ com.username ? com.username.charAt(0).toUpperCase() : '?' }}
+                  </div>
                 </div>
-                <div
-                  class="bg-light p-3 rounded-4 w-100 shadow-sm position-relative"
-                >
-                  <p class="mb-0 small text-dark">{{ com }}</p>
+                <div class="bg-light p-3 rounded-4 w-100 shadow-sm border">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <strong class="text-dark small">{{ com.username }}</strong>
+                    <small class="text-muted" style="font-size: 0.75rem;">
+                      {{ com.data ? new Date(com.data).toLocaleString('pt-PT') : '' }}
+                    </small>
+                  </div>
+                  <p class="mb-0 small text-secondary">{{ com.texto }}</p>
                 </div>
+              </div>
+              <div v-if="totalPages > 1" class="d-flex justify-content-center align-items-center gap-3 mt-4">
+                <button
+                    @click="currentPage--"
+                    :disabled="currentPage === 1"
+                    class="btn btn-sm btn-outline-primary rounded-circle shadow-sm"
+                    style="width: 32px; height: 32px; padding: 0;">
+                  <i class="bi bi-chevron-left"></i>
+                </button>
+
+                <span class="small fw-bold text-muted">
+    Página {{ currentPage }} de {{ totalPages }}
+  </span>
+
+                <button
+                    @click="currentPage++"
+                    :disabled="currentPage === totalPages"
+                    class="btn btn-sm btn-outline-primary rounded-circle shadow-sm"
+                    style="width: 32px; height: 32px; padding: 0;">
+                  <i class="bi bi-chevron-right"></i>
+                </button>
               </div>
               <div
                 v-if="!publicacao.comentarios?.length"
@@ -558,14 +593,19 @@ const ratingSelecionado = ref(0);
 const ratingLoading = ref(false);
 
 // Fetch de Dados (Bundling DTOs - Ficha 5)
-const {
-  data: publicacao,
-  pending,
-  error,
-  refresh,
-} = await useFetch(`${config.public.apiBase}/publicacoes/${publicacaoId}`, {
-  headers: { Authorization: `Bearer ${authStore.token}` },
-});
+const { data: publicacao, pending, error, refresh } = await useFetch(
+    `${config.public.apiBase}/publicacoes/${publicacaoId}`,
+    {
+      headers: { Authorization: `Bearer ${authStore.token}` },
+      // ADICIONA ESTA PARTE:
+      transform: (data) => {
+        if (data.comentarios) {
+          data.comentarios = data.comentarios.map(c => ({ ...c, hasFoto: true }));
+        }
+        return data;
+      }
+    }
+);
 
 async function fetchPublicacao() {
   try {
@@ -585,6 +625,12 @@ watch(
   },
   { immediate: true },
 );
+
+
+function clearSelection() {
+  selectedFile.value = null;
+  if (fileInputRef.value) fileInputRef.value.value = "";
+}
 
 function podeGerir(pub) {
   const dados = pub && pub.value ? pub.value : pub;
@@ -657,24 +703,15 @@ async function addComentario() {
   if (!novoComentario.value.trim()) return;
   addingComment.value = true;
   try {
-    await $fetch(
-      `${config.public.apiBase}/publicacoes/${publicacaoId}/comentarios`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${authStore.token}`,
-        },
-        body: { texto: novoComentario.value },
-      },
-    );
+    await $fetch(`${config.public.apiBase}/publicacoes/${publicacaoId}/comentarios`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authStore.token}` },
+      body: { texto: novoComentario.value }
+    });
     novoComentario.value = "";
-    refresh();
-  } catch (err) {
-    alert("Erro ao comentar.");
-  } finally {
-    addingComment.value = false;
-  }
+    await refresh();
+    currentPage.value = 1; // ADICIONA ISTO: Volta à primeira página
+  } catch (err) { alert("Erro ao comentar."); } finally { addingComment.value = false; }
 }
 
 async function toggleConfidencialidade() {
@@ -817,6 +854,24 @@ async function deleteDocument(docId) {
   }
 }
 
+// --- ADICIONAR ESTAS VARIÁVEIS ---
+const itemsPerPage = 5;
+const currentPage = ref(1);
+
+// Computed para filtrar os comentários da página atual
+const comentariosPaginados = computed(() => {
+  if (!publicacao.value || !publicacao.value.comentarios) return [];
+  const start = (currentPage.value - 1) * itemsPerPage;
+  const end = start + itemsPerPage;
+  return publicacao.value.comentarios.slice(start, end);
+});
+
+// Computed para saber o total de páginas
+const totalPages = computed(() => {
+  if (!publicacao.value || !publicacao.value.comentarios) return 0;
+  return Math.ceil(publicacao.value.comentarios.length / itemsPerPage);
+});
+
 async function confirmarEliminacao() {
   if (!confirm("Eliminar permanentemente?")) return;
   try {
@@ -862,4 +917,7 @@ textarea:focus {
 .table th {
   border-top: none;
 }
+
+.object-fit-cover { object-fit: cover; }
+.avatar-img { object-fit: cover; border-radius: 50% !important; }
 </style>
