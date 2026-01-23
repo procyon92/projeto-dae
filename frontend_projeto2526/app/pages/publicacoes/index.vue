@@ -31,46 +31,43 @@
 
       <div class="card-body p-0">
         <div class="p-4 border-bottom bg-light">
-          <!-- LINHA 1: FILTROS -->
+
+          <!-- LINHA 1: TEXTO -->
           <div class="row g-3 mb-3">
             <div class="col-md-3">
-              <input
-                  v-model="filtros.titulo"
-                  type="text"
-                  class="form-control"
-                  placeholder="Título"
-              />
+              <input v-model="filtros.titulo" type="text" class="form-control" placeholder="Título" />
             </div>
 
             <div class="col-md-3">
-              <input
-                  v-model="filtros.autor"
-                  type="text"
-                  class="form-control"
-                  placeholder="Autor"
-              />
+              <input v-model="filtros.autor" type="text" class="form-control" placeholder="Autor" />
             </div>
 
-            <div class="col-md-2">
-              <input
-                  v-model.number="filtros.ano"
-                  type="number"
-                  class="form-control"
-                  placeholder="Ano"
-              />
+            <div class="col-md-3">
+              <input v-model="filtros.areaCientifica" type="text" class="form-control" placeholder="Área Científica" />
             </div>
 
-            <div class="col-md-4">
-              <input
-                  v-model="filtros.areaCientifica"
-                  type="text"
-                  class="form-control"
-                  placeholder="Área Científica"
-              />
+            <div class="col-md-3">
+              <input v-model="filtros.tags" type="text" class="form-control" placeholder="Tag" />
             </div>
           </div>
 
-          <!-- LINHA 2: BOTÕES -->
+          <!-- LINHA 2: DATAS -->
+          <div class="row g-3 mb-3">
+            <div class="col-md-3">
+              <input v-model="filtros.dataInicio" type="date" class="form-control" placeholder="Data Início" />
+            </div>
+
+            <div class="col-md-3">
+              <input v-model="filtros.dataFim" type="date" class="form-control" placeholder="Data Fim" />
+            </div>
+
+            <div class="col-md-6">
+              <input v-model="filtros.keywords" type="text" class="form-control"
+                placeholder="Palavras-chave (ex: Java, Jakarta, Docker)" />
+            </div>
+          </div>
+
+          <!-- LINHA 3: BOTÕES -->
           <div class="row g-3">
             <div class="col-md-3">
               <button @click="pesquisar" class="btn btn-primary w-100">
@@ -84,6 +81,7 @@
               </button>
             </div>
           </div>
+
         </div>
 
         <div v-if="loading" class="text-center py-5">
@@ -175,7 +173,22 @@ const publicacoes = ref([]);
 const loading = ref(true);
 const message = ref("");
 const messageType = ref("info");
-const filtros = ref({ titulo: "", autor: "", ano: null });
+
+const filtros = ref({
+  titulo: "",
+  autor: "",
+  areaCientifica: "",
+  tags: "",
+  keywords: "",
+  dataInicio: "",
+  dataFim: ""
+});
+
+
+function podeGerir(pub) {
+  if (!authStore.user) return false;
+  return authStore.isAdmin || authStore.isResponsavel || pub.autores?.includes(authStore.user.username);
+}
 
 async function fetchPublicacoes() {
   loading.value = true;
@@ -198,14 +211,13 @@ async function fetchPublicacoes() {
 async function pesquisar() {
   loading.value = true;
   try {
-    const query = new URLSearchParams(Object.fromEntries(Object.entries(filtros.value).filter(([_, v]) => v))).toString();
+    const query = buildQueryParams();
+
     const data = await $fetch(`${config.public.apiBase}/publicacoes/pesquisa?${query}`, {
       headers: { Authorization: `Bearer ${authStore.token}` }
-    });
-    publicacoes.value = data.map(pub => ({
-      ...pub,
-      autoresData: pub.autores ? pub.autores.map(nome => ({ nome, hasFoto: true })) : []
-    }));
+    }
+    );
+    publicacoes.value = data;
   } catch (e) {
     message.value = "Erro na pesquisa.";
     messageType.value = "danger";
@@ -230,14 +242,42 @@ async function removerPublicacao(pub) {
   }
 }
 
-function limparFiltros() {
-  filtros.value = { titulo: "", autor: "", ano: null };
-  fetchPublicacoes();
+function buildQueryParams() {
+  const params = new URLSearchParams();
+
+  // Texto
+  if (filtros.value.titulo)
+    params.append("titulo", filtros.value.titulo);
+
+  if (filtros.value.autor)
+    params.append("autor", filtros.value.autor);
+
+  if (filtros.value.areaCientifica)
+    params.append("areaCientifica", filtros.value.areaCientifica);
+
+  if (filtros.value.tags)
+    params.append("tags", filtros.value.tags);
+
+  if (filtros.value.keywords)
+    params.append("keywords", palavrasChaveTexto.value);
+
+  if (filtros.value.dataInicio)
+    params.append("dataInicio", filtros.value.dataInicio);
+
+  if (filtros.value.dataFim)
+    params.append("dataFim", filtros.value.dataFim);
+
+  return params.toString();
 }
 
-function podeGerir(pub) {
-  if (!authStore.user) return false;
-  return authStore.isAdmin || authStore.isResponsavel || pub.autores?.includes(authStore.user.username);
+
+function limparFiltros() {
+  filtros.value = {
+    titulo: "",
+    autor: "",
+    areaCientifica: ""
+  };
+  fetchPublicacoes();
 }
 
 onMounted(() => { fetchPublicacoes(); });

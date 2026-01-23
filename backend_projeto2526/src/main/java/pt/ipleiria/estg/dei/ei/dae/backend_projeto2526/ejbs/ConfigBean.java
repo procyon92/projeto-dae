@@ -144,6 +144,10 @@ public class ConfigBean {
         } catch (Exception e) { /* Ignorar */ }
 
         try{
+            tagBean.associateTagPublicacao(2, 2);
+        } catch (MyEntityNotFoundException e) { /* Ignorar */ }
+
+        try{
             ratingBean.create(5, "maria", 2);
             ratingBean.create(3, "joao", 2);
             ratingBean.create(2, "admin", 2);
