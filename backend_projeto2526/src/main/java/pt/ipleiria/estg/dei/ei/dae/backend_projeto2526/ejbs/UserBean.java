@@ -9,10 +9,7 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PersistenceException;
 
 import org.hibernate.Hibernate;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Administrador;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Colaborador;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Responsavel;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.*;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.AccountSuspendedException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyConstraintViolationException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
@@ -176,6 +173,19 @@ public class UserBean {
         User user = findOrFail(username);
         em.lock(user, LockModeType.OPTIMISTIC);
         user.setActive(!user.isActive());
+    }
+
+    public User findWithSubscriptions(String username) throws MyEntityNotFoundException {
+        try {
+            return em.createQuery(
+                            "SELECT u FROM User u LEFT JOIN FETCH u.subscribedTags WHERE u.username = :username",
+                            User.class)
+                    .setParameter("username", username)
+                    .getSingleResult();
+        } catch (NoResultException e) {
+            // Agora comporta-se EXATAMENTE como o findOrFail
+            throw new MyEntityNotFoundException("Utilizador não encontrado com o username: " + username);
+        }
     }
 
     // --- Recuperação de Password ---
@@ -468,6 +478,45 @@ public class UserBean {
                     .getSingleResult();
         } catch (NoResultException e) {
             return false;
+        }
+    }
+
+    public void subscribeTag(String username, int tagId) throws MyEntityNotFoundException {
+        User user = findOrFail(username);
+        Tag tag = em.find(Tag.class, tagId);
+
+        if (tag == null) {
+            throw new MyEntityNotFoundException("Tag não encontrada com id: " + tagId);
+        }
+
+        // 1. Atualização Bidirecional (Garante consistência em memória)
+        if (!user.getSubscribedTags().contains(tag)) {
+            user.getSubscribedTags().add(tag);
+            tag.getUsers().add(user); // <--- CRUCIAL: Atualizar o lado inverso!
+        }
+
+        // 2. Forçar Persistência
+        // O merge garante que o JPA deteta as mudanças nas listas
+        em.merge(user);
+        em.merge(tag);
+        em.flush(); // Envia o SQL (INSERT INTO users_tags...) imediatamente para a BD
+    }
+
+    public void unsubscribeTag(String username, int tagId) throws MyEntityNotFoundException {
+        User user = findOrFail(username);
+        Tag tag = em.find(Tag.class, tagId);
+
+        if (tag != null) {
+            // 1. Remoção Bidirecional
+            if (user.getSubscribedTags().contains(tag)) {
+                user.getSubscribedTags().remove(tag);
+                tag.getUsers().remove(user); // <--- CRUCIAL
+            }
+
+            // 2. Forçar Persistência
+            em.merge(user);
+            em.merge(tag);
+            em.flush(); // Envia o SQL (DELETE FROM users_tags...) imediatamente
         }
     }
 }

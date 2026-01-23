@@ -39,13 +39,14 @@ public class ComentarioService {
     @PATCH
     @Path("{idComentario}/visibilidade")
     @RolesAllowed({"Administrador", "Responsavel"})
-    public Response alterarVisibilidadeComentario(@PathParam("id") long publicacao_id, @PathParam("idComentario") int comentario_id,  ComentarioDTO comentarioDTO) throws MyEntityNotFoundException {
-        try{
-            Comentario comentario = comentarioBean.find(comentario_id);
-            comentarioBean.setVisibility(comentario.getId() ,comentarioDTO.isVisibilidade());
-        }catch(MyEntityNotFoundException e){
-            throw new MyEntityNotFoundException("Ocorreu um erro");
-        }
+    public Response alterarVisibilidadeComentario(
+            @PathParam("idComentario") int comentario_id,
+            ComentarioDTO comentarioDTO) throws MyEntityNotFoundException {
+
+        // Não precisas do find aqui se o setVisibility já o faz lá dentro!
+        // Mantém o código DRY (Don't Repeat Yourself)
+        comentarioBean.setVisibility(comentario_id, comentarioDTO.isVisibilidade());
+
         return Response.ok().build();
     }
 }
