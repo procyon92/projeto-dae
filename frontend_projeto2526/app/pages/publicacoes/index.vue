@@ -188,6 +188,10 @@
 </template>
 
 <script setup>
+definePageMeta({
+  middleware: 'auth' // O nome deve coincidir com o nome do ficheiro (auth.global.ts ou auth.ts)
+})
+
 import { useAuthStore } from "~/stores/auth-store";
 
 const authStore = useAuthStore();
