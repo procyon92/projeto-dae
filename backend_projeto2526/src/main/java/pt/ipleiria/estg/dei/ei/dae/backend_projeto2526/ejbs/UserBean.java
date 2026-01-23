@@ -11,6 +11,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Administrador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Colaborador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Responsavel;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.AccountSuspendedException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Hasher;
@@ -358,6 +359,31 @@ public class UserBean {
         return result;
     }
 
+    // -------------------------------------------------------------
+    // --- PAGINAÇÃO (Server-Side Pagination) ---
+    // -------------------------------------------------------------
+
+    public long count() {
+        // Retorna o número total de registos na tabela users
+        return em.createQuery("SELECT COUNT(u) FROM User u", Long.class).getSingleResult();
+    }
+
+    public List<User> findAll(int page, int limit) {
+        // Validações de segurança
+        if (page < 1) page = 1;
+        if (limit < 1) limit = 10;
+
+        // Cálculo do Ponto de Partida (Offset)
+        // Exemplo: Página 2 com limite 10. Offset = (2-1)*10 = 10.
+        // Ignora os primeiros 10 e traz os próximos.
+        int offset = (page - 1) * limit;
+
+        return em.createQuery("SELECT u FROM User u ORDER BY u.name", User.class)
+                .setFirstResult(offset) // Salta X registos
+                .setMaxResults(limit)   // Traz apenas Y registos
+                .getResultList();
+    }
+
     // ------------------------------------------------
 
     // --- Auxiliares e Auth ---
@@ -383,13 +409,27 @@ public class UserBean {
         }
     }
 
-    public User authenticate(String username, String password) {
-        User user = find(username);
-        if (user != null &&
-                Hasher.verify(password, user.getPassword()) &&
-                user.isActive()) {
+    // Alteramos a assinatura para permitir lançar a exceção de negócio
+    public User authenticate(final String username, final String password) throws AccountSuspendedException {
+        
+        var user = find(username);
+
+        // 1. Primeiro verificamos APENAS as credenciais (Username + Password)
+        if (user != null && Hasher.verify(password, user.getPassword())) {
+            
+            // 2. Se as credenciais estão certas, verificamos o ESTADO
+            if (!user.isActive()) {
+                logger.warning("Tentativa de login bloqueada (Conta Suspensa): " + username);
+                
+                // AQUI está o segredo: Lançamos o erro específico que o Mapper vai apanhar
+                throw new AccountSuspendedException("A sua conta encontra-se suspensa. Contacte os serviços académicos.");
+            }
+
+            // 3. Tudo OK
             return user;
         }
+
+        // Se falhar no passo 1 (user não existe OU password errada)
         return null;
     }
 
