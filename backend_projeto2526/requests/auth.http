@@ -1,0 +1,67 @@
+### Configuração de Variáveis Globais
+@baseUrl = http://localhost:8080/backend_projeto2526/api
+@username = joao
+@password = 123
+# Nota: Altera o username/password acima para um que tenhas criado no teu ConfigBean
+
+### 1. LOGIN (Sucesso) - Captura do Token
+# @name loginRequest
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "{{username}}",
+    "password": "{{password}}"
+}
+
+### Guardar o Token numa variável para usar nos próximos pedidos
+@authToken = {{loginRequest.response.body.token}}
+
+### 2. LOGIN (Falha - Password Errada)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "{{username}}",
+    "password": "wrongpassword"
+}
+
+### 3. LOGIN (Falha - Utilizador não existe)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "username": "nonexistentuser",
+    "password": "123"
+}
+
+### 4. MUDAR PASSWORD (Requer Autenticação)
+# Este pedido usa o token capturado no passo 1
+PATCH {{baseUrl}}/auth/password
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+    "currentPassword": "{{password}}",
+    "newPassword": "newPassword123",
+    "confirmationPassword": "newPassword123"
+}
+
+### 5. RECUPERAR PASSWORD (Forgot Password)
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{
+    "email": "joao@academics.pt"
+}
+
+### 6. RESET PASSWORD (Simulação)
+# Nota: Precisarias do token real enviado por email, aqui é só para testar o endpoint com um token dummy ou hardcoded se tiveres logs
+POST {{baseUrl}}/auth/reset-password
+Content-Type: application/json
+
+{
+    "token": "token-recebido-por-email",
+    "newPassword": "minhaNovaPassword",
+    "confirmationPassword": "minhaNovaPassword"
+}
