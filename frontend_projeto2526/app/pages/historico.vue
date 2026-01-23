@@ -43,7 +43,7 @@
               <h6 class="text-muted small mb-0 text-uppercase">
                 Total de Ações
               </h6>
-              <h3 class="fw-bold mb-0">{{ logs ? logs.length : 0 }}</h3>
+              <h3 class="fw-bold mb-0">{{ totalItems }}</h3>
             </div>
           </div>
         </div>
@@ -71,7 +71,13 @@
       </div>
 
       <div v-else class="card-body p-0">
-        <ActivityLogTable :logs="logs" />
+        <ActivityLogTable 
+            :logs="logs" 
+            :total-items="totalItems"
+            :total-pages="totalPages"
+            :current-page="currentPage"
+            @change-page="handlePageChange"
+        />
       </div>
 
       <div
@@ -94,9 +100,14 @@ useHead({ title: "O meu Histórico" });
 const authStore = useAuthStore();
 const config = useRuntimeConfig();
 
-// Fetch dos dados (Endpoint: /api/utilizadores/me/historico)
+// --- ESTADO DA PAGINAÇÃO ---
+const page = ref(1);
+const limit = ref(10); // Para uso pessoal, 10 por página é suficiente
+
+// --- FETCH COM REATIVIDADE AUTOMÁTICA ---
+// Endpoint: /api/utilizadores/me/historico?page=1&limit=10
 const {
-  data: logs,
+  data: response, // Isto agora é o PaginatedDTO
   pending,
   error,
   refresh,
@@ -104,14 +115,34 @@ const {
   headers: {
     Authorization: `Bearer ${authStore.token}`,
   },
-  key: "my-history", // Chave única para cache/hidratação
-  lazy: true, // Não bloqueia a navegação inicial
-  retry: 1, // Tenta mais uma vez se falhar
+  query: {
+    page: page,
+    limit: limit
+  },
+  key: "my-history",
+  watch: [page], // Recarrega automaticamente quando 'page' muda
+  lazy: true,
+  retry: 1,
 });
+
+// --- DADOS COMPUTADOS (Extração do DTO) ---
+const logs = computed(() => response.value?.data || []);
+const totalItems = computed(() => response.value?.totalItems || 0);
+const totalPages = computed(() => response.value?.totalPages || 1);
+const currentPage = computed(() => response.value?.currentPage || 1);
+
+// --- HANDLER DE MUDANÇA DE PÁGINA ---
+function handlePageChange(newPage) {
+  page.value = newPage; 
+  // O 'watch' no useFetch trata do resto
+  
+  if (process.client) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
 </script>
 
 <style scoped>
-/* Animação para o ícone de refresh */
 .spin-icon {
   animation: spin 1s linear infinite;
 }

@@ -15,49 +15,70 @@ public class ActivityLogBean {
     @PersistenceContext
     private EntityManager em;
 
-    /**
-     * Cria um novo registo de histórico associado a uma publicação.
-     * Usado para: Uploads, Edições, etc.
-     */
+    // --- CRIAÇÃO (MANTÉM-SE IGUAL) ---
+
     public void create(User user, String type, String description, Publicacao publicacao) {
         ActivityLog log = new ActivityLog(type, description, user, publicacao);
         em.persist(log);
     }
 
-    /**
-     * Sobrecarga do método create para logs genéricos sem publicação associada.
-     * Usado para: Login, Logout, Alteração de Perfil, etc.
-     */
     public void create(User user, String type, String description) {
-        // Chama o construtor que aceita null na publicação
         ActivityLog log = new ActivityLog(type, description, user, null);
         em.persist(log);
     }
 
-    /**
-     * Retorna o histórico completo (apenas para Administradores).
-     */
-    public List<ActivityLog> getAllLogs() {
+    // --- CENÁRIO 1: TODOS OS LOGS (ADMIN) ---
+
+    public long countAll() {
+        return em.createQuery("SELECT COUNT(l) FROM ActivityLog l", Long.class)
+                .getSingleResult();
+    }
+
+    public List<ActivityLog> getAllLogs(int page, int limit) {
+        if (page < 1) page = 1;
+        if (limit < 1) limit = 10;
+
         return em.createNamedQuery("getAllActivityLogs", ActivityLog.class)
+                .setFirstResult((page - 1) * limit)
+                .setMaxResults(limit)
                 .getResultList();
     }
 
-    /**
-     * Retorna o histórico de um utilizador específico.
-     */
-    public List<ActivityLog> getUserLogs(String username) {
+    // --- CENÁRIO 2: LOGS DE UM UTILIZADOR ---
+
+    public long countUserLogs(String username) {
+        return em.createQuery("SELECT COUNT(l) FROM ActivityLog l WHERE l.user.username = :username", Long.class)
+                .setParameter("username", username)
+                .getSingleResult();
+    }
+
+    public List<ActivityLog> getUserLogs(String username, int page, int limit) {
+        if (page < 1) page = 1;
+        if (limit < 1) limit = 10;
+
         return em.createNamedQuery("getUserActivityLogs", ActivityLog.class)
                 .setParameter("username", username)
+                .setFirstResult((page - 1) * limit)
+                .setMaxResults(limit)
                 .getResultList();
     }
 
-    /**
-     * Retorna o histórico de uma publicação específica.
-     * Novo método necessário para o endpoint /api/publicacoes/{id}/historico
-     */
-    public List<ActivityLog> getPublicacaoLogs(long publicacaoId) {
+    // --- CENÁRIO 3: LOGS DE UMA PUBLICAÇÃO ---
+
+    public long countPublicacaoLogs(long publicacaoId) {
+        return em.createQuery("SELECT COUNT(l) FROM ActivityLog l WHERE l.publicacao.id = :publicacaoId", Long.class)
+                .setParameter("publicacaoId", publicacaoId)
+                .getSingleResult();
+    }
+
+    public List<ActivityLog> getPublicacaoLogs(long publicacaoId, int page, int limit) {
+        if (page < 1) page = 1;
+        if (limit < 1) limit = 10;
+
         return em.createNamedQuery("getPublicacaoLogs", ActivityLog.class)
                 .setParameter("publicacaoId", publicacaoId)
+                .setFirstResult((page - 1) * limit)
+                .setMaxResults(limit)
                 .getResultList();
     }
 }

@@ -13,9 +13,10 @@ import jakarta.ws.rs.core.SecurityContext;
 import org.jboss.resteasy.plugins.providers.multipart.InputPart;
 import org.jboss.resteasy.plugins.providers.multipart.MultipartFormDataInput;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ActivityLogDTO;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PaginatedDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserCreateDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserDTO;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserRoleDTO; // <--- NOVO IMPORT
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserRoleDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserImportDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.ActivityLogBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.UserBean;
@@ -41,20 +42,35 @@ public class UserService {
     private UserBean userBean;
 
     @Inject
-    private ActivityLogBean activityLogBean;
+    private ActivityLogBean activityLogBean; // Mantemos para LEITURA dos logs
 
     @Context
     private SecurityContext securityContext;
 
-    // 1. GET ALL
+    // 1. GET ALL (COM PAGINAÇÃO)
     @GET
     @RolesAllowed({"Administrador"})
-    public Response getAllUsers(@QueryParam("role") String role) {
-        List<User> users = (role != null && !role.isEmpty()) ?
-                userBean.findAll(role) :
-                userBean.findAll();
+    public Response getAllUsers(
+            @QueryParam("role") String role,
+            @QueryParam("page") @DefaultValue("1") int page,
+            @QueryParam("limit") @DefaultValue("10") int limit) {
+        
+        if (role != null && !role.isEmpty()) {
+            return Response.ok(UserDTO.from(userBean.findAll(role))).build();
+        }
 
-        return Response.ok(UserDTO.from(users)).build();
+        long totalItems = userBean.count();
+        List<User> users = userBean.findAll(page, limit);
+        List<UserDTO> userDTOS = UserDTO.from(users);
+
+        PaginatedDTO<UserDTO> paginatedResponse = new PaginatedDTO<>(
+            userDTOS, 
+            totalItems, 
+            page, 
+            limit
+        );
+
+        return Response.ok(paginatedResponse).build();
     }
 
     // 2. GET DETAILS
@@ -73,30 +89,44 @@ public class UserService {
         return Response.ok(UserDTO.from(user)).build();
     }
 
-    // --- NOVOS ENDPOINTS DE HISTÓRICO ---
+    // --- ENDPOINTS DE LEITURA DE HISTÓRICO (Mantidos) ---
 
-    // 2.1 MEU HISTÓRICO
     @GET
     @Path("/me/historico")
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
-    public Response getMyHistorico() {
+    public Response getMyHistorico(
+            @QueryParam("page") @DefaultValue("1") int page,
+            @QueryParam("limit") @DefaultValue("10") int limit) {
+        
         String username = securityContext.getUserPrincipal().getName();
-        List<ActivityLog> logs = activityLogBean.getUserLogs(username);
-        return Response.ok(ActivityLogDTO.from(logs)).build();
+        
+        long total = activityLogBean.countUserLogs(username);
+        List<ActivityLog> logs = activityLogBean.getUserLogs(username, page, limit);
+        List<ActivityLogDTO> dtos = ActivityLogDTO.from(logs);
+        
+        return Response.ok(new PaginatedDTO<>(dtos, total, page, limit)).build();
     }
 
-    // 2.2 HISTÓRICO DE OUTRO USER (Admin Only)
     @GET
     @Path("/{username}/historico")
     @RolesAllowed({"Administrador"})
-    public Response getUserHistorico(@PathParam("username") String username) {
+    public Response getUserHistorico(
+            @PathParam("username") String username,
+            @QueryParam("page") @DefaultValue("1") int page,
+            @QueryParam("limit") @DefaultValue("10") int limit) {
+        
         if (userBean.find(username) == null) {
             return Response.status(Response.Status.NOT_FOUND).entity("Utilizador não encontrado").build();
         }
 
-        List<ActivityLog> logs = activityLogBean.getUserLogs(username);
-        return Response.ok(ActivityLogDTO.from(logs)).build();
+        long total = activityLogBean.countUserLogs(username);
+        List<ActivityLog> logs = activityLogBean.getUserLogs(username, page, limit);
+        List<ActivityLogDTO> dtos = ActivityLogDTO.from(logs);
+        
+        return Response.ok(new PaginatedDTO<>(dtos, total, page, limit)).build();
     }
+
+    // --- ESCRITA (Logs removidos) ---
 
     // 3. CREATE
     @POST
@@ -109,12 +139,7 @@ public class UserService {
             userDTO.getEmail(),
             userDTO.getRole()
         );
-
-        User admin = userBean.find(securityContext.getUserPrincipal().getName());
-        if (admin != null) {
-            activityLogBean.create(admin, "CRIACAO_USER", "Criou o utilizador: " + userDTO.getUsername());
-        }
-
+        // LOG REMOVIDO
         return Response.status(Response.Status.CREATED).build();
     }
 
@@ -138,16 +163,7 @@ public class UserService {
             userDTO.getName(),
             userDTO.getEmail()
         );
-
-        User actor = userBean.find(authenticatedUser);
-        if (actor != null) {
-            String msg = authenticatedUser.equals(username) 
-                ? "Atualizou o seu próprio perfil." 
-                : "Atualizou o perfil do utilizador: " + username;
-                
-            activityLogBean.create(actor, "ATUALIZACAO_PERFIL", msg);
-        }
-
+        // LOG REMOVIDO
         return Response.ok().build();
     }
 
@@ -159,12 +175,7 @@ public class UserService {
             throws MyEntityNotFoundException {
 
         userBean.toggleActive(username);
-
-        User admin = userBean.find(securityContext.getUserPrincipal().getName());
-        if (admin != null) {
-            activityLogBean.create(admin, "ALTERACAO_ESTADO", "Alterou o estado (Ativo/Inativo) de: " + username);
-        }
-
+        // LOG REMOVIDO
         return Response.ok().entity("User status changed").build();
     }
 
@@ -192,20 +203,13 @@ public class UserService {
             return Response.status(Response.Status.CONFLICT)
                     .entity("Não pode apagar a sua própria conta.").build();
         }
-
-        User admin = userBean.find(adminUsername);
         
         userBean.remove(username);
-
-        if (admin != null) {
-            activityLogBean.create(admin, "REMOCAO_USER", "Apagou o utilizador: " + username);
-        }
-
+        // LOG REMOVIDO
         return Response.ok().entity("User deleted").build();
     }
 
-    // --- 8. FOTOS DE PERFIL ---
-
+    // 8. FOTOS DE PERFIL
     @POST
     @Path("/{username}/foto")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
@@ -232,10 +236,7 @@ public class UserService {
                 InputStream inputStream = inputPart.getBody(InputStream.class, null);
 
                 userBean.uploadPhoto(username, filename, inputStream);
-
-                User actor = userBean.find(authenticatedUser);
-                activityLogBean.create(actor, "UPLOAD_FOTO", "Atualizou a foto de perfil de: " + username);
-
+                // LOG REMOVIDO
                 return Response.ok("Upload success").build();
 
             } catch (Exception e) {
@@ -265,7 +266,7 @@ public class UserService {
         return Response.status(Response.Status.NOT_FOUND).entity("Photo not found").build();
     }
 
-    // --- 9. IMPORTAÇÃO CSV ---
+    // 9. IMPORTAÇÃO CSV
     @POST
     @Path("/import")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
@@ -283,14 +284,7 @@ public class UserService {
             InputStream inputStream = part.getBody(InputStream.class, null);
 
             UserImportDTO result = userBean.importUsers(inputStream);
-
-            String adminUsername = securityContext.getUserPrincipal().getName();
-            User admin = userBean.find(adminUsername);
-            if (admin != null) {
-                activityLogBean.create(admin, "IMPORTACAO_CSV", 
-                    "Importação CSV: " + result.getSuccessCount() + " criados, " + result.getErrorMessages().size() + " erros.");
-            }
-
+            // LOG REMOVIDO
             return Response.ok(result).build();
 
         } catch (IOException e) {
@@ -298,35 +292,24 @@ public class UserService {
         }
     }
 
-    // --- 10. ALTERAR ROLE DO UTILIZADOR ---
+    // 10. ALTERAR ROLE
     @PATCH
     @Path("/{username}/role")
     @RolesAllowed({"Administrador"})
     public Response changeRole(@PathParam("username") String username, UserRoleDTO dto) 
             throws MyEntityNotFoundException {
         
-        // Validação defensiva: DTO vs PathParam
         if (!username.equals(dto.getUsername())) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity("Inconsistência entre URL e Body").build();
         }
 
-        // Executar a mudança
         userBean.changeRole(username, dto.getRole());
-
-        // Log
-        User admin = userBean.find(securityContext.getUserPrincipal().getName());
-        if (admin != null) {
-            activityLogBean.create(admin, "ALTERACAO_ROLE", 
-                "Alterou a role de " + username + " para " + dto.getRole());
-        }
-
+        // LOG REMOVIDO
         return Response.ok().build();
     }
-    // -------------------------------------------------------------
-
-    // --- UTILS ---
-
+    
+    // UTILS
     private String getFileName(MultivaluedMap<String, String> header) {
         String[] contentDisposition = header.getFirst("Content-Disposition").split(";");
         for (String filename : contentDisposition) {

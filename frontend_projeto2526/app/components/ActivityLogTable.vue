@@ -53,54 +53,105 @@
         </tbody>
       </table>
     </div>
+
+    <div v-if="totalPages > 1" class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3 border-top bg-light">
+          
+      <small class="text-muted text-nowrap">
+        Total: <strong>{{ totalItems }}</strong> registos
+      </small>
+
+      <nav aria-label="Navegação de histórico">
+        <ul class="pagination pagination-sm mb-0">
+          
+          <li class="page-item" :class="{ disabled: currentPage === 1 }">
+            <button 
+              class="page-link" 
+              @click.prevent="onPageChange(currentPage - 1)"
+              aria-label="Anterior"
+            >
+              <i class="bi bi-chevron-left"></i>
+            </button>
+          </li>
+
+          <li 
+            v-for="page in visiblePages" 
+            :key="page" 
+            class="page-item" 
+            :class="{ active: page === currentPage }"
+          >
+            <button class="page-link" @click.prevent="onPageChange(page)">
+              {{ page }}
+            </button>
+          </li>
+
+          <li class="page-item" :class="{ disabled: currentPage === totalPages }">
+            <button 
+              class="page-link" 
+              @click.prevent="onPageChange(currentPage + 1)"
+              aria-label="Próximo"
+            >
+              <i class="bi bi-chevron-right"></i>
+            </button>
+          </li>
+
+        </ul>
+      </nav>
+    </div>
   </div>
 </template>
 
 <script setup>
-// Props: Recebe a lista de logs
+// Props: Recebe dados E metadados de paginação
 const props = defineProps({
-  logs: {
-    type: Array,
-    required: true,
-    default: () => []
-  }
+  logs: { type: Array, required: true, default: () => [] },
+  totalItems: { type: Number, default: 0 },
+  totalPages: { type: Number, default: 1 },
+  currentPage: { type: Number, default: 1 }
 });
 
-// Helper: Formata o texto do tipo (Ex: UPLOAD_FILE -> UPLOAD FILE)
+// Emits: Comunica com o pai para pedir novos dados
+const emit = defineEmits(['changePage']);
+
+// Computed: Calcula quais números de página mostrar (ex: 1 2 3 4 5)
+const visiblePages = computed(() => {
+  const current = props.currentPage;
+  const total = props.totalPages;
+  const delta = 2; // Mostrar 2 páginas antes e depois da atual
+  
+  let start = Math.max(1, current - delta);
+  let end = Math.min(total, current + delta);
+
+  const pages = [];
+  for (let i = start; i <= end; i++) {
+    pages.push(i);
+  }
+  return pages;
+});
+
+// Action: Dispara o evento
+function onPageChange(newPage) {
+  if (newPage >= 1 && newPage <= props.totalPages && newPage !== props.currentPage) {
+    emit('changePage', newPage);
+  }
+}
+
+// --- Helpers Visuais (Mantidos iguais) ---
 function formatType(type) {
   if (!type) return "N/A";
   return type.replace(/_/g, ' '); 
 }
 
-// Helper: Verifica se é conteúdo apagado (Sem ID de publicação)
 function isDeletedContent(log) {
   return log.type && log.type.toUpperCase().includes('REMOCAO') && !log.publicacaoId;
 }
 
-// Helper: Define a cor do Badge (Focado APENAS em Publicações)
 function getBadgeClass(type) {
   const baseClass = "badge rounded-pill border px-3 py-2 fw-bold small ";
-  
   if (!type) return baseClass + "bg-secondary bg-opacity-10 text-secondary border-secondary";
-
   const t = type.toUpperCase();
-
-  // Verde: Criação de conteúdo (Uploads)
-  if (t.includes('UPLOAD') || t.includes('CRIACAO')) {
-    return baseClass + "bg-success bg-opacity-10 text-success border-success";
-  }
-  
-  // Amarelo: Alteração de conteúdo (Edições, Visibilidade)
-  if (t.includes('EDICAO') || t.includes('UPDATE')) {
-    return baseClass + "bg-warning bg-opacity-10 text-warning border-warning";
-  }
-  
-  // Vermelho: Destruição de conteúdo (Remoções)
-  if (t.includes('REMOCAO') || t.includes('DELETE')) {
-    return baseClass + "bg-danger bg-opacity-10 text-danger border-danger";
-  }
-
-  // Default (Cinzento): Tudo o resto (Login, Sistema, etc.) fica sem destaque visual
+  if (t.includes('UPLOAD') || t.includes('CRIACAO')) return baseClass + "bg-success bg-opacity-10 text-success border-success";
+  if (t.includes('EDICAO') || t.includes('UPDATE')) return baseClass + "bg-warning bg-opacity-10 text-warning border-warning";
+  if (t.includes('REMOCAO') || t.includes('DELETE')) return baseClass + "bg-danger bg-opacity-10 text-danger border-danger";
   return baseClass + "bg-secondary bg-opacity-10 text-secondary border-secondary";
 }
 </script>
@@ -108,5 +159,9 @@ function getBadgeClass(type) {
 <style scoped>
 .table > :not(caption) > * > * {
   padding: 1rem 0.5rem;
+}
+/* Garantir que o cursor é ponteiro nos botões */
+.page-link {
+  cursor: pointer;
 }
 </style>
