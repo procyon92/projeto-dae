@@ -76,6 +76,9 @@ public class PublicacaoService {
         detailDTO.setTags(p.getTags().stream().map(t -> t.getNome()).collect(Collectors.toList()));
         detailDTO.setComentarios(p.getComentarios().stream().map(c -> c.getTexto()).collect(Collectors.toList()));
 
+        var logs = activityLogBean.getPublicacaoLogs(id, 1, 50);
+        detailDTO.setLogs(ActivityLogDTO.from(logs));
+
         int meuRating = 0;
         if (p.getRatings() != null) {
             meuRating = p.getRatings().stream()
