@@ -21,26 +21,18 @@ public class PublicacaoBean {
     @Resource
     private SessionContext sessionContext;
 
-    // --- INJEÇÃO DO BEAN DE HISTÓRICO ---
     @Inject
     private ActivityLogBean activityLogBean;
 
-    // Criar uma nova publicação
-    // EP13: Criar uma nova publicação com associação automática do autor
     public Publicacao create(String titulo, String dataStr, TipoPublicacao tipo, String resumo, List<String> palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
-
-        // 1. Converter a String para LocalDate
         LocalDate data = LocalDate.parse(dataStr);
 
-        // 2. Validação manual programática
         if (data != null && data.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("A data da publicação não pode ser futura.");
         }
 
-        // 3. Criar a instância
         Publicacao publicacao = new Publicacao(titulo, data, tipo, resumo, palavrasChave, confidencial, areaCientifica);
 
-        // 4. REGRA CRÍTICA: Associar o criador como autor
         User autor = em.find(User.class, usernameLogado);
         if (autor == null) {
             throw new EntityNotFoundException("Utilizador não encontrado para associar como autor.");
@@ -50,32 +42,20 @@ public class PublicacaoBean {
         em.persist(publicacao);
         em.flush();
 
-        // --- HISTÓRICO: REGISTAR UPLOAD ---
-        // Passamos 'publicacao' como 4º argumento para ligar o log ao documento
         activityLogBean.create(autor, "UPLOAD", "Submeteu a publicação: " + titulo, publicacao);
 
         return publicacao;
     }
 
-    // Procurar por ID
     public Publicacao find(long id) {
         Publicacao publicacao = em.find(Publicacao.class, id);
-
         if (publicacao != null) {
-            // 👇 O TRUQUE DO LAZY LOADING 👇
-            // Ao chamarmos .size(), obrigamos a base de dados a carregar os registos
-            // enquanto a transação ainda está aberta.
-            //publicacao.getDocumentos().size();
-
-            // Alternativa se preferires ser explícito (requer import org.hibernate.Hibernate):
             Hibernate.initialize(publicacao.getDocumentos());
         }
-
         return publicacao;
     }
 
-    // No PublicacaoBean.java
-
+    // --- CORREÇÃO DO DELETE (ERRO 1) ---
     public void delete(Long id, String usernameLogado, String roleLogado) throws SecurityException {
         Publicacao publicacao = em.find(Publicacao.class, id);
 
@@ -83,7 +63,6 @@ public class PublicacaoBean {
             throw new EntityNotFoundException("Publicação não encontrada.");
         }
 
-        // 1. VERIFICAÇÃO DE SEGURANÇA
         boolean isAutor = publicacao.getAutores().stream()
                 .anyMatch(a -> a.getUsername().equals(usernameLogado));
 
@@ -94,11 +73,10 @@ public class PublicacaoBean {
             throw new SecurityException("Não tem permissões para remover esta publicação.");
         }
 
-        // 2. GUARDAR DADOS PARA O LOG FINAL (Antes de destruir o objeto)
         String tituloPublicacao = publicacao.getTitulo();
         User userQueApagou = em.find(User.class, usernameLogado);
 
-        // 3. LIMPEZA DE FICHEIROS FÍSICOS (Evita lixo no disco)
+        // 1. Apagar ficheiros físicos
         if (publicacao.getDocumentos() != null) {
             for (Documento doc : publicacao.getDocumentos()) {
                 try {
@@ -111,36 +89,33 @@ public class PublicacaoBean {
             }
         }
 
-        // 4. LIMPEZA DE RELAÇÕES (CRÍTICO PARA EVITAR ERROS DE SQL)
-        // A. Limpar Tags (ManyToMany)
+        // 2. Limpar Tags
         publicacao.getTags().clear();
 
-        // B. Limpar Logs de Atividade ANTIGOS associados a esta publicação
-        // Se não fizermos isto, a BD recusa apagar a publicação por causa da Foreign Key
-        try {
-            em.createQuery("DELETE FROM ActivityLog a WHERE a.publicacao.id = :pid")
-                    .setParameter("pid", id)
-                    .executeUpdate();
-        } catch (Exception e) {
-            System.out.println("Nota: Nenhum log antigo para limpar ou erro ignorável.");
-        }
+        // 3. LIMPEZA ROBUSTA DOS LOGS (Resolve o ConstraintViolationException)
+        // Executamos e fazemos flush imediatamente para garantir que a BD sabe que os logs foram apagados
+        em.createQuery("DELETE FROM ActivityLog a WHERE a.publicacao.id = :pid")
+                .setParameter("pid", id)
+                .executeUpdate();
 
-        // 5. APAGAR A PUBLICAÇÃO (Agora já é seguro)
+        em.flush(); // <--- CRUCIAL: Garante que os logs desaparecem antes de apagar a publicação
+
+        // 4. Apagar Publicação
         em.remove(publicacao);
-        em.flush(); // Garante que a remoção ocorre já
+        em.flush();
 
-        // 6. CRIAR O LOG DE "REMOÇÃO" (Sem apontar para a Publicação, pois ela já não existe)
+        // 5. Log Final (sem FK)
         if (userQueApagou != null) {
             activityLogBean.create(
                     userQueApagou,
                     "REMOCAO",
                     "Apagou a publicação permanentemente: " + tituloPublicacao,
-                    null // null porque a publicação deixou de existir
+                    null
             );
         }
     }
 
-    // EP14: Listar Publicações Ativas/Públicas com Paginação
+    // --- CORREÇÃO DO LAZY LOADING (ERRO 2) ---
     public List<Publicacao> getAll(int page, int size, String username, String role) {
         boolean hasFullAccess = "Administrador".equalsIgnoreCase(role) ||
                 "Responsavel".equalsIgnoreCase(role);
@@ -160,9 +135,16 @@ public class PublicacaoBean {
             query.setParameter("username", username);
         }
 
-        return query.setFirstResult((page - 1) * size)
+        List<Publicacao> resultados = query.setFirstResult((page - 1) * size)
                 .setMaxResults(size)
                 .getResultList();
+
+        // [CORREÇÃO] Inicializar Ratings para evitar LazyInitializationException no toDTO()
+        for (Publicacao p : resultados) {
+            Hibernate.initialize(p.getRatings());
+        }
+
+        return resultados;
     }
 
     public Publicacao findWithDetails(long id) {
@@ -172,22 +154,25 @@ public class PublicacaoBean {
             Hibernate.initialize(publicacao.getTags());
             Hibernate.initialize(publicacao.getComentarios());
             Hibernate.initialize(publicacao.getDocumentos());
+            Hibernate.initialize(publicacao.getRatings()); // Garante que a média funciona nos detalhes
         }
         return publicacao;
     }
 
-    // EP16: Consultar "Minhas Publicações"
     public List<Publicacao> getPublicacoesByAutor(String username) {
-        return em.createQuery(
+        var lista = em.createQuery(
                         "SELECT DISTINCT p FROM Publicacao p " +
                                 "LEFT JOIN FETCH p.comentarios " +
                                 "JOIN p.autores a WHERE a.username = :username",
                         Publicacao.class)
                 .setParameter("username", username)
                 .getResultList();
+
+        // Inicializar ratings também aqui
+        lista.forEach(p -> Hibernate.initialize(p.getRatings()));
+        return lista;
     }
 
-    // EP18: Alterar Visibilidade
     public void updateVisibility(Long id, boolean confidencial) {
         Publicacao p = em.find(Publicacao.class, id);
         if (p != null) {
@@ -195,99 +180,52 @@ public class PublicacaoBean {
         }
     }
 
-    // EP19: Consultar Publicações Confidenciais (Apenas para Responsáveis)
-//    public List<Publicacao> getConfidenciais() {
-//        return em.createQuery("SELECT p FROM Publicacao p WHERE p.confidencial = true", Publicacao.class)
-//                .getResultList();
-//    }
+    public List<Publicacao> pesquisaAvancadaJPQL(Integer ano, String autor, String titulo, String username, String role) {
+        boolean isGestor = "Administrador".equalsIgnoreCase(role) || "Responsavel".equalsIgnoreCase(role);
 
-    public List<Publicacao> pesquisaAvancadaJPQL(
-            Integer ano,
-            String autor,
-            String titulo,
-            String username,
-            String role) {
+        StringBuilder jpql = new StringBuilder("SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores WHERE 1=1");
 
-        boolean isGestor = "Administrador".equalsIgnoreCase(role)
-                || "Responsavel".equalsIgnoreCase(role);
-
-        StringBuilder jpql = new StringBuilder(
-                "SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores WHERE 1=1"
-        );
-
-        if (ano != null) {
-            jpql.append(" AND p.dataPublicacao BETWEEN :inicioAno AND :fimAno");
-        }
-
-        if (autor != null && !autor.isBlank()) {
-            jpql.append(" AND EXISTS (SELECT a FROM p.autores a WHERE LOWER(a.username) LIKE :autor)");
-        }
-
-        if (titulo != null && !titulo.isBlank()) {
-            jpql.append(" AND LOWER(p.titulo) LIKE :titulo");
-        }
+        if (ano != null) jpql.append(" AND p.dataPublicacao BETWEEN :inicioAno AND :fimAno");
+        if (autor != null && !autor.isBlank()) jpql.append(" AND EXISTS (SELECT a FROM p.autores a WHERE LOWER(a.username) LIKE :autor)");
+        if (titulo != null && !titulo.isBlank()) jpql.append(" AND LOWER(p.titulo) LIKE :titulo");
 
         if (!isGestor) {
-            jpql.append(" AND (p.confidencial = false " +
-                    "OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username))");
+            jpql.append(" AND (p.confidencial = false OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username))");
         }
-
         jpql.append(" ORDER BY p.dataPublicacao DESC");
 
-        TypedQuery<Publicacao> query =
-                em.createQuery(jpql.toString(), Publicacao.class);
+        TypedQuery<Publicacao> query = em.createQuery(jpql.toString(), Publicacao.class);
 
         if (ano != null) {
-            LocalDate inicioAno = LocalDate.of(ano, 1, 1);
-            LocalDate fimAno = LocalDate.of(ano, 12, 31);
-
-            query.setParameter("inicioAno", inicioAno);
-            query.setParameter("fimAno", fimAno);
+            query.setParameter("inicioAno", LocalDate.of(ano, 1, 1));
+            query.setParameter("fimAno", LocalDate.of(ano, 12, 31));
         }
+        if (autor != null && !autor.isBlank()) query.setParameter("autor", "%" + autor.toLowerCase() + "%");
+        if (titulo != null && !titulo.isBlank()) query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
+        if (!isGestor) query.setParameter("username", username);
 
-        if (autor != null && !autor.isBlank()) {
-            query.setParameter("autor", "%" + autor.toLowerCase() + "%");
-        }
-
-        if (titulo != null && !titulo.isBlank()) {
-            query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
-        }
-
-        if (!isGestor) {
-            query.setParameter("username", username);
-        }
-
-        return query.getResultList();
+        List<Publicacao> results = query.getResultList();
+        results.forEach(p -> Hibernate.initialize(p.getRatings())); // Inicializar ratings na pesquisa
+        return results;
     }
 
-
-    // Método para ADICIONAR autor
     public void associarAutor(Long idPublicacao, String usernameAutor) {
-        // 1. Buscar a Publicação
         Publicacao p = em.find(Publicacao.class, idPublicacao);
-        if (p == null) {
-            throw new EntityNotFoundException("Publicação não encontrada.");
-        }
+        if (p == null) throw new EntityNotFoundException("Publicação não encontrada.");
 
-        // 2. Buscar o Utilizador
         User u = em.find(User.class, usernameAutor);
         if (u == null) {
+            // Esta mensagem é a que queremos ver no frontend
             throw new EntityNotFoundException("Utilizador com username '" + usernameAutor + "' não encontrado.");
         }
 
-        // 3. Verificar se já existe
         if (p.getAutores().contains(u)) {
             throw new IllegalArgumentException("O utilizador '" + usernameAutor + "' já é autor desta publicação.");
         }
 
-        // 4. Adicionar (Usa o método que criámos na Entidade)
         p.addAutor(u);
-
-        // (Opcional) Log de atividade
-        // activityLogBean.create(u, "ASSOCIACAO", "Foi adicionado à publicação: " + p.getTitulo(), p);
     }
 
-    // Método para REMOVER autor
     public void desassociarAutor(Long idPublicacao, String usernameAutor) {
         Publicacao p = em.find(Publicacao.class, idPublicacao);
         if (p == null) throw new EntityNotFoundException("Publicação não encontrada.");
@@ -299,7 +237,6 @@ public class PublicacaoBean {
             throw new IllegalArgumentException("Este utilizador não é autor desta publicação.");
         }
 
-        // Regra de Negócio: Não deixar remover o último autor (opcional)
         if (p.getAutores().size() <= 1) {
             throw new IllegalStateException("A publicação tem de ter pelo menos um autor.");
         }
@@ -307,32 +244,21 @@ public class PublicacaoBean {
         p.removeAutor(u);
     }
 
-    public void update(Long id, PublicacaoDetailDTO pDTO, String usernameLogado, String roleLogado)
-            throws OptimisticLockException, SecurityException {
-
+    public void update(Long id, PublicacaoDetailDTO pDTO, String usernameLogado, String roleLogado) throws OptimisticLockException, SecurityException {
         Publicacao p = em.find(Publicacao.class, id);
-        if (p == null) {
-            throw new EntityNotFoundException("Publicação com ID " + id + " não encontrada.");
-        }
+        if (p == null) throw new EntityNotFoundException("Publicação com ID " + id + " não encontrada.");
 
-        // --- SEGURANÇA ---
-        boolean isAutor = p.getAutores().stream()
-                .anyMatch(a -> a.getUsername().equals(usernameLogado));
-
-        // No PublicacaoBean, protege a comparação:
-        boolean isGestor = "Administrador".equalsIgnoreCase(roleLogado) ||
-                "Responsavel".equalsIgnoreCase(roleLogado);
+        boolean isAutor = p.getAutores().stream().anyMatch(a -> a.getUsername().equals(usernameLogado));
+        boolean isGestor = "Administrador".equalsIgnoreCase(roleLogado) || "Responsavel".equalsIgnoreCase(roleLogado);
 
         if (!isAutor && !isGestor) {
             throw new SecurityException("Não tem permissão para editar esta publicação.");
         }
 
-        // --- LOCK OTIMISTA ---
         if (pDTO.getVersion() < p.getVersion()) {
             throw new OptimisticLockException("Conflito de edição: a publicação foi alterada por outro utilizador.");
         }
 
-        // --- ATUALIZAÇÃO ---
         p.setTitulo(pDTO.getTitulo());
         p.setResumo(pDTO.getResumo());
         p.setPalavrasChave(pDTO.getPalavrasChave());
@@ -356,11 +282,35 @@ public class PublicacaoBean {
         em.merge(p);
         em.flush();
 
-        // --- HISTÓRICO: REGISTAR EDIÇÃO ---
         User editor = em.find(User.class, usernameLogado);
         if (editor != null) {
-            // Passamos 'p' como 4º argumento para ligar o log a esta publicação
             activityLogBean.create(editor, "EDICAO", "Editou a publicação: " + p.getTitulo(), p);
+        }
+    }
+
+    public void adicionarRating(Long idPublicacao, int valor, String username) {
+        if (valor < 1 || valor > 5) throw new IllegalArgumentException("O rating deve ser entre 1 e 5.");
+
+        Publicacao p = em.find(Publicacao.class, idPublicacao);
+        if (p == null) throw new EntityNotFoundException("Publicação não encontrada.");
+
+        User u = em.find(User.class, username);
+        if (u == null) throw new EntityNotFoundException("Utilizador não encontrado.");
+
+        Hibernate.initialize(p.getRatings()); // Garantir que a lista está carregada
+
+        Rating ratingExistente = p.getRatings().stream()
+                .filter(r -> r.getUser().getUsername().equals(username))
+                .findFirst()
+                .orElse(null);
+
+        if (ratingExistente != null) {
+            ratingExistente.setRating(valor);
+            em.merge(ratingExistente);
+        } else {
+            Rating novoRating = new Rating(valor, u, p);
+            p.getRatings().add(novoRating);
+            em.persist(novoRating);
         }
     }
 }

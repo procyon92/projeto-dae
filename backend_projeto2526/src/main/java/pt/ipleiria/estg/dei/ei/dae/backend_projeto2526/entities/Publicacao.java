@@ -71,6 +71,8 @@ public class Publicacao implements Serializable {
             inverseJoinColumns = @JoinColumn(name = "tag_id"))
     private List<Tag> tags;
 
+    private int ratingUtilizador;
+
     @Version
     private int version;
 
@@ -98,6 +100,7 @@ public class Publicacao implements Serializable {
         this.palavrasChave = palavrasChave;
         this.confidencial = confidencial;
         this.areaCientifica = areaCientifica;
+        this.ratingUtilizador = 0;
     }
 
     // --- MÉTODOS DE CÁLCULO (O que vai para o DTO) ---
@@ -146,6 +149,8 @@ public class Publicacao implements Serializable {
     public int getVersion() { return version; }
     public String getAreaCientifica() { return areaCientifica; }
     public void setAreaCientifica(String areaCientifica) { this.areaCientifica = areaCientifica; }
+    public int getRatingUtilizador() { return ratingUtilizador; }
+    public void setRatingUtilizador(int ratingUtilizador) { this.ratingUtilizador = ratingUtilizador; }
 
 
     public PublicacaoDTO toDTO() {
@@ -172,7 +177,7 @@ public class Publicacao implements Serializable {
                 this.tipo,
                 this.confidencial,
                 numComentarios,
-                0.0,
+                getMediaRatings(),
                 this.areaCientifica,
                 this.version
         );
