@@ -43,6 +43,11 @@ public class Publicacao implements Serializable {
     @Column(columnDefinition = "TEXT")
     private String resumo;
 
+    // --- CORREÇÃO AQUI ---
+    // List<String> requer @ElementCollection para criar uma tabela auxiliar automática
+    @ElementCollection
+    @CollectionTable(name = "publicacao_palavras_chave", joinColumns = @JoinColumn(name = "publicacao_id"))
+    @Column(name = "palavra_chave")
     private List<String> palavrasChave;
 
     @NotNull

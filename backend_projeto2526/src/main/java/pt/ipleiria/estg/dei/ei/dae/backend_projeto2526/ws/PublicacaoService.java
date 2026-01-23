@@ -244,20 +244,23 @@ public class PublicacaoService {
             @QueryParam("autor") String autor,
             @QueryParam("titulo") String titulo,
             @QueryParam("areaCientifica") String areaCientifica,
-            @QueryParam("tags") String tags,                 // ex: "AI,ML,Java"
-            @QueryParam("keywords") String keywords,         // ex: "deep learning"
-            @QueryParam("dataInicio") String dataInicio,     // formato: yyyy-MM-dd
-            @QueryParam("dataFim") String dataFim) {
+            @QueryParam("tags") String tags,                 
+            @QueryParam("keywords") String keywords,         
+            @QueryParam("dataInicio") String dataInicio,     
+            @QueryParam("dataFim") String dataFim,
+            @QueryParam("orderBy") String orderBy // <--- NOVO: Captura a ordenação da URL
+    ) {
 
         String username = securityContext.getUserPrincipal().getName();
         String role = securityContext.isUserInRole("Administrador") ? "Administrador" :
                 securityContext.isUserInRole("Responsavel") ? "Responsavel" : "Colaborador";
 
-        LocalDate inicio = dataInicio != null ? LocalDate.parse(dataInicio) : null;
-        LocalDate fim = dataFim != null ? LocalDate.parse(dataFim) : null;
+        LocalDate inicio = (dataInicio != null && !dataInicio.isBlank()) ? LocalDate.parse(dataInicio) : null;
+LocalDate fim = (dataFim != null && !dataFim.isBlank()) ? LocalDate.parse(dataFim) : null;
 
+        // Chama o método atualizado do Bean passando o orderBy
         List<Publicacao> resultados = publicacaoBean.pesquisaAvancadaJPQL(
-                autor, titulo, areaCientifica, tags, keywords, inicio, fim, username, role);
+                autor, titulo, areaCientifica, tags, keywords, inicio, fim, username, role, orderBy);
 
         List<PublicacaoDTO> dtos = resultados.stream()
                 .map(Publicacao::toDTO)

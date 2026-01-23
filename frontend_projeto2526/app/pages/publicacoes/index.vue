@@ -32,7 +32,6 @@
       <div class="card-body p-0">
         <div class="p-4 border-bottom bg-light">
 
-          <!-- LINHA 1: TEXTO -->
           <div class="row g-3 mb-3">
             <div class="col-md-3">
               <input v-model="filtros.titulo" type="text" class="form-control" placeholder="Título" />
@@ -47,37 +46,49 @@
             </div>
 
             <div class="col-md-3">
-              <input v-model="filtros.tags" type="text" class="form-control" placeholder="Tag" />
+              <input v-model="filtros.tags" type="text" class="form-control" placeholder="Tag (ex: AI, Java)" />
             </div>
           </div>
 
-          <!-- LINHA 2: DATAS -->
           <div class="row g-3 mb-3">
             <div class="col-md-3">
-              <input v-model="filtros.dataInicio" type="date" class="form-control" placeholder="Data Início" />
+              <label class="form-label small text-muted mb-1">Data Início</label>
+              <input v-model="filtros.dataInicio" type="date" class="form-control" />
             </div>
 
             <div class="col-md-3">
-              <input v-model="filtros.dataFim" type="date" class="form-control" placeholder="Data Fim" />
+              <label class="form-label small text-muted mb-1">Data Fim</label>
+              <input v-model="filtros.dataFim" type="date" class="form-control" />
             </div>
 
             <div class="col-md-6">
+              <label class="form-label small text-muted mb-1">Palavras-chave</label>
               <input v-model="filtros.keywords" type="text" class="form-control"
-                placeholder="Palavras-chave (ex: Java, Jakarta, Docker)" />
+                placeholder="Conteúdo exato (ex: Docker Compose)" />
             </div>
           </div>
 
-          <!-- LINHA 3: BOTÕES -->
-          <div class="row g-3">
-            <div class="col-md-3">
+          <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+               <label class="form-label small text-muted mb-1">Ordenação</label>
+               <select v-model="filtros.orderBy" class="form-select" @change="pesquisar">
+                  <option value="">📅 Mais Recentes</option>
+                  <option value="antigas">📅 Mais Antigas</option>
+                  <option value="rating">⭐ Melhor Rating</option>
+                  <option value="comentarios">💬 Mais Comentadas</option>
+                  <option value="votos">🗳️ Mais Avaliadas<</option>
+               </select>
+            </div>
+
+            <div class="col-md-4">
               <button @click="pesquisar" class="btn btn-primary w-100">
                 <i class="bi bi-search me-1"></i> Pesquisar
               </button>
             </div>
 
-            <div class="col-md-3">
+            <div class="col-md-4">
               <button @click="limparFiltros" class="btn btn-outline-secondary w-100">
-                Limpar
+                <i class="bi bi-x-circle me-1"></i> Limpar Filtros
               </button>
             </div>
           </div>
@@ -86,7 +97,12 @@
 
         <div v-if="loading" class="text-center py-5">
           <div class="spinner-border text-primary" role="status"></div>
-          <p class="text-muted mt-2">A carregar...</p>
+          <p class="text-muted mt-2">A carregar catálogo...</p>
+        </div>
+
+        <div v-else-if="publicacoes.length === 0" class="text-center py-5 text-muted">
+           <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+           Nenhuma publicação encontrada com estes filtros.
         </div>
 
         <div v-else class="table-responsive">
@@ -95,8 +111,7 @@
             <tr>
               <th class="ps-4" style="width: 60px;">#</th>
               <th>Título & Área</th>
-              <th>Tipo</th>
-              <th>Estado</th>
+              <th>Métricas</th> <th>Estado</th>
               <th>Autores</th>
               <th class="text-end pe-4">Ações</th>
             </tr>
@@ -107,10 +122,19 @@
                 <div class="id-badge">{{ pub.id }}</div>
               </td>
               <td>
-                <div class="fw-bold text-dark">{{ pub.titulo }}</div>
+                <div class="fw-bold text-dark text-truncate" style="max-width: 250px;" :title="pub.titulo">
+                  {{ pub.titulo }}
+                </div>
                 <small class="text-muted">{{ pub.areaCientifica }}</small>
               </td>
-              <td><span class="badge bg-light text-dark border">{{ pub.tipo }}</span></td>
+              
+              <td>
+                 <div class="d-flex gap-2 small">
+                    <span class="badge bg-warning text-dark" title="Rating Médio"><i class="bi bi-star-fill"></i> {{ pub.ratingMedio ? pub.ratingMedio.toFixed(1) : 'N/A' }}</span>
+                    <span class="badge bg-info text-dark" title="Comentários"><i class="bi bi-chat-dots-fill"></i> {{ pub.numeroComentarios }}</span>
+                 </div>
+              </td>
+
               <td>
                 <span v-if="!pub.confidencial" class="badge rounded-pill bg-success-subtle text-success border border-success-subtle">Pública</span>
                 <span v-else class="badge rounded-pill bg-warning-subtle text-dark border border-warning-subtle">Confidencial</span>
@@ -181,7 +205,8 @@ const filtros = ref({
   tags: "",
   keywords: "",
   dataInicio: "",
-  dataFim: ""
+  dataFim: "",
+  orderBy: "" // Campo Novo para Ordenação
 });
 
 
@@ -190,36 +215,33 @@ function podeGerir(pub) {
   return authStore.isAdmin || authStore.isResponsavel || pub.autores?.includes(authStore.user.username);
 }
 
+// Carregamento inicial (usa o endpoint de pesquisa diretamente pois suporta filtros vazios e ordenação default)
 async function fetchPublicacoes() {
-  loading.value = true;
-  try {
-    const data = await $fetch(`${config.public.apiBase}/publicacoes`, {
-      headers: { Authorization: `Bearer ${authStore.token}` }
-    });
-    publicacoes.value = data.map(pub => ({
-      ...pub,
-      autoresData: pub.autores ? pub.autores.map(nome => ({ nome, hasFoto: true })) : []
-    }));
-  } catch (e) {
-    message.value = "Erro ao carregar lista.";
-    messageType.value = "danger";
-  } finally {
-    loading.value = false;
-  }
+    await pesquisar(); 
 }
 
 async function pesquisar() {
   loading.value = true;
+  message.value = ""; 
+  
   try {
     const query = buildQueryParams();
+    console.log("Searching with:", query); // Log para debug
 
+    // Chama o endpoint de pesquisa
     const data = await $fetch(`${config.public.apiBase}/publicacoes/pesquisa?${query}`, {
       headers: { Authorization: `Bearer ${authStore.token}` }
-    }
-    );
-    publicacoes.value = data;
+    });
+    
+    // Processamento dos dados recebidos para garantir que autoresData existe
+    publicacoes.value = data.map(pub => ({
+      ...pub,
+      autoresData: pub.autores ? pub.autores.map(nome => ({ nome, hasFoto: true })) : []
+    }));
+
   } catch (e) {
-    message.value = "Erro na pesquisa.";
+    console.error(e);
+    message.value = "Erro ao carregar publicações. Verifique a consola.";
     messageType.value = "danger";
   } finally {
     loading.value = false;
@@ -233,11 +255,11 @@ async function removerPublicacao(pub) {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${authStore.token}` }
     });
-    message.value = "Publicação removida!";
+    message.value = "Publicação removida com sucesso!";
     messageType.value = "success";
-    fetchPublicacoes();
+    pesquisar(); // Recarrega a lista
   } catch (e) {
-    message.value = "Erro ao apagar.";
+    message.value = "Erro ao apagar publicação.";
     messageType.value = "danger";
   }
 }
@@ -245,46 +267,44 @@ async function removerPublicacao(pub) {
 function buildQueryParams() {
   const params = new URLSearchParams();
 
-  // Texto
-  if (filtros.value.titulo)
-    params.append("titulo", filtros.value.titulo);
+  if (filtros.value.titulo) params.append("titulo", filtros.value.titulo);
+  if (filtros.value.autor) params.append("autor", filtros.value.autor);
+  if (filtros.value.areaCientifica) params.append("areaCientifica", filtros.value.areaCientifica);
+  if (filtros.value.tags) params.append("tags", filtros.value.tags);
+  
+  // CORREÇÃO: Usar a variável correta 'filtros.value.keywords'
+  if (filtros.value.keywords) params.append("keywords", filtros.value.keywords);
 
-  if (filtros.value.autor)
-    params.append("autor", filtros.value.autor);
-
-  if (filtros.value.areaCientifica)
-    params.append("areaCientifica", filtros.value.areaCientifica);
-
-  if (filtros.value.tags)
-    params.append("tags", filtros.value.tags);
-
-  if (filtros.value.keywords)
-    params.append("keywords", palavrasChaveTexto.value);
-
-  if (filtros.value.dataInicio)
-    params.append("dataInicio", filtros.value.dataInicio);
-
-  if (filtros.value.dataFim)
-    params.append("dataFim", filtros.value.dataFim);
+  if (filtros.value.dataInicio) params.append("dataInicio", filtros.value.dataInicio);
+  if (filtros.value.dataFim) params.append("dataFim", filtros.value.dataFim);
+  
+  // NOVO: Adiciona a ordenação
+  if (filtros.value.orderBy) params.append("orderBy", filtros.value.orderBy);
 
   return params.toString();
 }
 
-
 function limparFiltros() {
+  // Reset de todos os campos
   filtros.value = {
     titulo: "",
     autor: "",
-    areaCientifica: ""
+    areaCientifica: "",
+    tags: "",
+    keywords: "",
+    dataInicio: "",
+    dataFim: "",
+    orderBy: ""
   };
-  fetchPublicacoes();
+  pesquisar();
 }
 
-onMounted(() => { fetchPublicacoes(); });
+onMounted(() => {
+  fetchPublicacoes();
+});
 </script>
 
 <style scoped>
-/* ESTILO DOS AVATARES (FIX DO QUADRADO) */
 .avatar-stack { display: flex; align-items: center; }
 .avatar-item { width: 32px; height: 32px; margin-left: -10px; position: relative; }
 .avatar-item:first-child { margin-left: 0; }
@@ -318,7 +338,6 @@ onMounted(() => { fetchPublicacoes(); });
   font-size: 0.7rem; font-weight: bold;
 }
 
-/* OUTROS ESTILOS */
 .id-badge {
   width: 32px; height: 32px;
   background: rgba(13, 110, 253, 0.1);

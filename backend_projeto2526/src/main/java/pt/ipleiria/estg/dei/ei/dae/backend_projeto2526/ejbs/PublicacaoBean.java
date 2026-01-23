@@ -100,7 +100,8 @@ public class PublicacaoBean {
         publicacao.getTags().clear();
 
         // 3. LIMPEZA ROBUSTA DOS LOGS (Resolve o ConstraintViolationException)
-        // Executamos e fazemos flush imediatamente para garantir que a BD sabe que os logs foram apagados
+        // Executamos e fazemos flush imediatamente para garantir que a BD sabe que os
+        // logs foram apagados
         em.createQuery("DELETE FROM ActivityLog a WHERE a.publicacao.id = :pid")
                 .setParameter("pid", id)
                 .executeUpdate();
@@ -118,8 +119,7 @@ public class PublicacaoBean {
                     userQueApagou,
                     "REMOCAO",
                     "Apagou a publicação permanentemente: " + tituloPublicacao,
-                    null
-            );
+                    null);
         }
     }
 
@@ -137,7 +137,8 @@ public class PublicacaoBean {
         } else {
             query = em.createQuery(
                     "SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores " +
-                            "WHERE p.confidencial = false OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username) " +
+                            "WHERE p.confidencial = false OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username) "
+                            +
                             "ORDER BY p.dataPublicacao DESC",
                     Publicacao.class);
             query.setParameter("username", username);
@@ -147,7 +148,8 @@ public class PublicacaoBean {
                 .setMaxResults(size)
                 .getResultList();
 
-        // [CORREÇÃO] Inicializar Ratings para evitar LazyInitializationException no toDTO()
+        // [CORREÇÃO] Inicializar Ratings para evitar LazyInitializationException no
+        // toDTO()
         for (Publicacao p : resultados) {
             Hibernate.initialize(p.getRatings());
         }
@@ -163,16 +165,17 @@ public class PublicacaoBean {
             Hibernate.initialize(publicacao.getComentarios());
             Hibernate.initialize(publicacao.getDocumentos());
             Hibernate.initialize(publicacao.getRatings()); // Garante que a média funciona nos detalhes
+            Hibernate.initialize(publicacao.getPalavrasChave());
         }
         return publicacao;
     }
 
     public List<Publicacao> getPublicacoesByAutor(String username) {
         var lista = em.createQuery(
-                        "SELECT DISTINCT p FROM Publicacao p " +
-                                "LEFT JOIN FETCH p.comentarios " +
-                                "JOIN p.autores a WHERE a.username = :username",
-                        Publicacao.class)
+                "SELECT DISTINCT p FROM Publicacao p " +
+                        "LEFT JOIN FETCH p.comentarios " +
+                        "JOIN p.autores a WHERE a.username = :username",
+                Publicacao.class)
                 .setParameter("username", username)
                 .getResultList();
 
@@ -189,7 +192,7 @@ public class PublicacaoBean {
         }
     }
 
-    public List<Publicacao> pesquisaAvancadaJPQL(
+   public List<Publicacao> pesquisaAvancadaJPQL(
             String autor,
             String titulo,
             String areaCientifica,
@@ -198,92 +201,111 @@ public class PublicacaoBean {
             LocalDate dataInicio,
             LocalDate dataFim,
             String username,
-            String role) {
-
+            String role,
+            String orderBy
+    ) {
         boolean isGestor = "Administrador".equalsIgnoreCase(role) || "Responsavel".equalsIgnoreCase(role);
 
+        // 1. Construção da Query Base com JOINS necessários
         StringBuilder jpql = new StringBuilder(
                 "SELECT DISTINCT p FROM Publicacao p " +
-                        "LEFT JOIN p.autores a " +
-                        "LEFT JOIN p.tags t " +
-                        "WHERE 1=1"
+                "LEFT JOIN p.autores a " +
+                "LEFT JOIN p.tags t " +
+                "LEFT JOIN p.palavrasChave pc " + // Novo Join para a ElementCollection
+                "WHERE 1=1"
         );
 
+        // --- FILTROS ---
 
         if (autor != null && !autor.isBlank()) {
             jpql.append(" AND LOWER(a.username) LIKE :autor");
         }
-
         if (titulo != null && !titulo.isBlank()) {
             jpql.append(" AND LOWER(p.titulo) LIKE :titulo");
         }
-
         if (areaCientifica != null && !areaCientifica.isBlank()) {
             jpql.append(" AND LOWER(p.areaCientifica) LIKE :areaCientifica");
         }
-
         if (tags != null && !tags.isBlank()) {
             jpql.append(" AND LOWER(t.nome) IN :tags");
         }
-
+        // CORREÇÃO KEYWORDS: Usamos o alias 'pc' do JOIN
         if (keywords != null && !keywords.isBlank()) {
-            jpql.append(" AND LOWER(p.palavrasChave) LIKE :keywords");
+            jpql.append(" AND LOWER(pc) LIKE :keywords"); 
         }
-
         if (dataInicio != null) {
             jpql.append(" AND p.dataPublicacao >= :dataInicio");
         }
         if (dataFim != null) {
             jpql.append(" AND p.dataPublicacao <= :dataFim");
         }
-
         if (!isGestor) {
             jpql.append(" AND (p.confidencial = false OR a.username = :username)");
         }
 
-        jpql.append(" ORDER BY p.dataPublicacao DESC");
+        // --- ORDENAÇÃO SQL (Apenas Data é segura com DISTINCT) ---
+        if (orderBy == null || orderBy.isBlank() || "recentes".equals(orderBy)) {
+            jpql.append(" ORDER BY p.dataPublicacao DESC");
+        } else if ("antigas".equals(orderBy)) {
+            jpql.append(" ORDER BY p.dataPublicacao ASC");
+        }
+        // Nota: Outras ordenações (rating, comentarios) são feitas em Java abaixo
 
         TypedQuery<Publicacao> query = em.createQuery(jpql.toString(), Publicacao.class);
 
-        if (autor != null && !autor.isBlank()) {
-            query.setParameter("autor", "%" + autor.toLowerCase() + "%");
-        }
+        // --- INJEÇÃO DE PARÂMETROS ---
 
-        if (titulo != null && !titulo.isBlank()) {
-            query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
-        }
-
-        if (areaCientifica != null && !areaCientifica.isBlank()) {
-            query.setParameter("areaCientifica", "%" + areaCientifica.toLowerCase() + "%");
-        }
-
+        if (autor != null && !autor.isBlank()) query.setParameter("autor", "%" + autor.toLowerCase() + "%");
+        if (titulo != null && !titulo.isBlank()) query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
+        if (areaCientifica != null && !areaCientifica.isBlank()) query.setParameter("areaCientifica", "%" + areaCientifica.toLowerCase() + "%");
+        
         if (tags != null && !tags.isBlank()) {
-            List<String> listaTags = Arrays.stream(tags.split(","))
-                    .map(String::trim)
-                    .map(String::toLowerCase)
-                    .collect(Collectors.toList());
-            query.setParameter("tags", listaTags);
+             List<String> listaTags = Arrays.stream(tags.split(",")).map(String::trim).map(String::toLowerCase).collect(Collectors.toList());
+             query.setParameter("tags", listaTags);
         }
-
-        if (keywords != null && !keywords.isBlank()) {
-            query.setParameter("keywords", "%" + keywords.toLowerCase() + "%");
-        }
-
+        
+        if (keywords != null && !keywords.isBlank()) query.setParameter("keywords", "%" + keywords.toLowerCase() + "%");
+        
         if (dataInicio != null) query.setParameter("dataInicio", dataInicio);
         if (dataFim != null) query.setParameter("dataFim", dataFim);
-
+        
         if (!isGestor) query.setParameter("username", username);
 
+        // 2. Executar Query
         List<Publicacao> results = query.getResultList();
-        results.forEach(p -> Hibernate.initialize(p.getRatings()));
+
+        // 3. Inicializar Lazy Loading (Necessário para DTO e Ordenação Java)
+        results.forEach(p -> {
+            Hibernate.initialize(p.getAutores());     // Corrige desaparecimento das fotos
+            Hibernate.initialize(p.getRatings());     // Necessário para média
+            Hibernate.initialize(p.getComentarios()); // Necessário para contagem
+            Hibernate.initialize(p.getTags());
+            Hibernate.initialize(p.getPalavrasChave());
+        });
+
+        // 4. ORDENAÇÃO EM JAVA (Resolve o Erro 500 do PostgreSQL)
+        if (orderBy != null) {
+            switch (orderBy) {
+                case "comentarios":
+                    results.sort((p1, p2) -> Integer.compare(p2.getComentarios().size(), p1.getComentarios().size()));
+                    break;
+                case "votos":
+                    results.sort((p1, p2) -> Integer.compare(p2.getRatings().size(), p1.getRatings().size()));
+                    break;
+                case "rating":
+                    results.sort((p1, p2) -> Double.compare(p2.getMediaRatings(), p1.getMediaRatings()));
+                    break;
+                // 'recentes' e 'antigas' já foram tratados no SQL
+            }
+        }
 
         return results;
     }
 
-
     public void associarAutor(Long idPublicacao, String usernameAutor) {
         Publicacao p = em.find(Publicacao.class, idPublicacao);
-        if (p == null) throw new EntityNotFoundException("Publicação não encontrada.");
+        if (p == null)
+            throw new EntityNotFoundException("Publicação não encontrada.");
 
         User u = em.find(User.class, usernameAutor);
         if (u == null) {
@@ -300,10 +322,12 @@ public class PublicacaoBean {
 
     public void desassociarAutor(Long idPublicacao, String usernameAutor) {
         Publicacao p = em.find(Publicacao.class, idPublicacao);
-        if (p == null) throw new EntityNotFoundException("Publicação não encontrada.");
+        if (p == null)
+            throw new EntityNotFoundException("Publicação não encontrada.");
 
         User u = em.find(User.class, usernameAutor);
-        if (u == null) throw new EntityNotFoundException("Utilizador não encontrado.");
+        if (u == null)
+            throw new EntityNotFoundException("Utilizador não encontrado.");
 
         if (!p.getAutores().contains(u)) {
             throw new IllegalArgumentException("Este utilizador não é autor desta publicação.");
@@ -316,9 +340,11 @@ public class PublicacaoBean {
         p.removeAutor(u);
     }
 
-    public void update(Long id, PublicacaoDetailDTO pDTO, String usernameLogado, String roleLogado) throws OptimisticLockException, SecurityException {
+    public void update(Long id, PublicacaoDetailDTO pDTO, String usernameLogado, String roleLogado)
+            throws OptimisticLockException, SecurityException {
         Publicacao p = em.find(Publicacao.class, id);
-        if (p == null) throw new EntityNotFoundException("Publicação com ID " + id + " não encontrada.");
+        if (p == null)
+            throw new EntityNotFoundException("Publicação com ID " + id + " não encontrada.");
 
         boolean isAutor = p.getAutores().stream().anyMatch(a -> a.getUsername().equals(usernameLogado));
         boolean isGestor = "Administrador".equalsIgnoreCase(roleLogado) || "Responsavel".equalsIgnoreCase(roleLogado);
@@ -362,13 +388,16 @@ public class PublicacaoBean {
     }
 
     public void adicionarRating(Long idPublicacao, int valor, String username) {
-        if (valor < 1 || valor > 5) throw new IllegalArgumentException("O rating deve ser entre 1 e 5.");
+        if (valor < 1 || valor > 5)
+            throw new IllegalArgumentException("O rating deve ser entre 1 e 5.");
 
         Publicacao p = em.find(Publicacao.class, idPublicacao);
-        if (p == null) throw new EntityNotFoundException("Publicação não encontrada.");
+        if (p == null)
+            throw new EntityNotFoundException("Publicação não encontrada.");
 
         User u = em.find(User.class, username);
-        if (u == null) throw new EntityNotFoundException("Utilizador não encontrado.");
+        if (u == null)
+            throw new EntityNotFoundException("Utilizador não encontrado.");
 
         Hibernate.initialize(p.getRatings()); // Garantir que a lista está carregada
 
