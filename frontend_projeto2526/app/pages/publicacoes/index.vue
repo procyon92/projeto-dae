@@ -37,34 +37,63 @@
       <div class="card-body p-0">
 
         <div class="p-4 border-bottom bg-light">
-          <div class="row g-3">
+  
+  <!-- LINHA 1: FILTROS -->
+  <div class="row g-3 mb-3">
+    <div class="col-md-3">
+      <input
+        v-model="filtros.titulo"
+        type="text"
+        class="form-control"
+        placeholder="Título"
+      />
+    </div>
 
-            <div class="col-md-3">
-              <input v-model="filtros.titulo" type="text" class="form-control" placeholder="Título" />
-            </div>
+    <div class="col-md-3">
+      <input
+        v-model="filtros.autor"
+        type="text"
+        class="form-control"
+        placeholder="Autor"
+      />
+    </div>
 
-            <div class="col-md-3">
-              <input v-model="filtros.autor" type="text" class="form-control" placeholder="Autor" />
-            </div>
+    <div class="col-md-2">
+      <input
+        v-model.number="filtros.ano"
+        type="number"
+        class="form-control"
+        placeholder="Ano"
+      />
+    </div>
 
-            <div class="col-md-2">
-              <input v-model.number="filtros.ano" type="number" class="form-control" placeholder="Ano" />
-            </div>
+    <div class="col-md-4">
+      <input
+        v-model="filtros.areaCientifica"
+        type="text"
+        class="form-control"
+        placeholder="Área Científica"
+      />
+    </div>
+  </div>
 
-            <div class="col-md-2">
-              <button @click="pesquisar" class="btn btn-primary w-100">
-                <i class="bi bi-search me-1"></i>Pesquisar
-              </button>
-            </div>
+  <!-- LINHA 2: BOTÕES -->
+  <div class="row g-3">
+    <div class="col-md-3">
+      <button @click="pesquisar" class="btn btn-primary w-100">
+        <i class="bi bi-search me-1"></i> Pesquisar
+      </button>
+    </div>
 
-            <div class="col-md-2">
-              <button @click="limparFiltros" class="btn btn-outline-secondary w-100">
-                Limpar
-              </button>
-            </div>
+    <div class="col-md-3">
+      <button @click="limparFiltros" class="btn btn-outline-secondary w-100">
+        Limpar
+      </button>
+    </div>
+  </div>
 
-          </div>
-        </div>
+</div>
+
 
         <div v-if="loading" class="text-center py-5">
           <div class="spinner-border text-primary mb-3" role="status"></div>
@@ -183,7 +212,8 @@ const messageType = ref("info");
 const filtros = ref({
   titulo: "",
   autor: "",
-  ano: null
+  ano: null,
+  areaCientifica: ""
 });
 
 function podeGerir(pub) {
@@ -253,6 +283,9 @@ function buildQueryParams() {
   if (filtros.value.ano)
     params.append("ano", filtros.value.ano);
 
+  if (filtros.value.areaCientifica)
+    params.append("areaCientifica", filtros.value.areaCientifica);
+
   return params.toString();
 }
 
@@ -260,7 +293,8 @@ function limparFiltros() {
   filtros.value = {
     titulo: "",
     autor: "",
-    ano: null
+    ano: null,
+    areaCientifica: ""
   };
   fetchPublicacoes();
 }
