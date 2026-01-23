@@ -6,16 +6,20 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.PersistenceException;
+
 import org.hibernate.Hibernate;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Administrador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Colaborador;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Responsavel;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.AccountSuspendedException;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyConstraintViolationException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Hasher;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.UserImportDTO;
+
 
 import java.io.File;
 import java.io.IOException;
@@ -433,9 +437,28 @@ public class UserBean {
         return null;
     }
 
-    public void remove(String username) throws MyEntityNotFoundException {
+    public void remove(String username) throws MyEntityNotFoundException, MyConstraintViolationException {
         User user = findOrFail(username);
-        em.remove(user);
+        
+        try {
+            // No projeto final, poderias verificar manualmente se user.getPublicacoes().isEmpty()
+            // mas o flush() com try-catch é a forma mais robusta de lidar com a integridade da BD.
+            
+            em.remove(user);
+            em.flush(); // FORÇA a execução do DELETE para apanhar violações de FK imediatamente
+            
+            logger.info("Utilizador eliminado com sucesso: " + username);
+
+        } catch (PersistenceException e) {
+            // Captura erro de integridade referencial (FK constraint)
+            logger.warning("Falha ao eliminar " + username + ": Integridade referencial violada.");
+            
+            throw new MyConstraintViolationException(
+                "Não é possível eliminar o utilizador '" + username + 
+                "' porque existem registos associados (histórico de publicações ou atividades). " +
+                "Recomenda-se que 'Suspenda' a conta em vez de a eliminar."
+            );
+        }
     }
 
     public boolean isUserActive(String username) {

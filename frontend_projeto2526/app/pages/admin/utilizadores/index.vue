@@ -330,16 +330,28 @@ async function deleteUser(user) {
 
   try {
     await usersStore.deleteUser(user.username);
-    showFeedback(`Utilizador removido com sucesso.`, "success");
+    showFeedback(`Utilizador "${user.name}" removido com sucesso.`, "success");
   } catch (e) {
-    showFeedback("Erro ao remover utilizador.", "danger");
+    // 1. Tenta extrair a mensagem de erro detalhada enviada pelo ExceptionMapper
+    // O padrão do Nuxt/$fetch coloca o corpo da resposta em e.data
+    const backendMessage = e.data?.error || e.response?._data?.error;
+    
+    if (backendMessage) {
+      // Se tivermos uma mensagem do backend (ex: a sugestão de suspender), mostramos essa
+      showFeedback(backendMessage, "warning");
+    } else {
+      // Fallback para erros genéricos (ex: rede, servidor em baixo)
+      showFeedback("Não foi possível remover o utilizador. Verifique a ligação ao servidor.", "warning");
+    }
+    
+    console.error("Erro na remoção:", e);
   }
 }
 
 function showFeedback(msg, type) {
   message.value = msg;
   messageType.value = type;
-  setTimeout(() => (message.value = ""), 4000);
+  setTimeout(() => (message.value = ""), 10000);
 }
 </script>
 

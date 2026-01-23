@@ -22,6 +22,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.ActivityLogBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.UserBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.ActivityLog;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyConstraintViolationException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityExistsException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
@@ -194,7 +195,7 @@ public class UserService {
     @Path("/{username}")
     @RolesAllowed({"Administrador"})
     public Response deleteUser(@PathParam("username") String username)
-            throws MyEntityNotFoundException {
+            throws MyEntityNotFoundException, MyConstraintViolationException {
 
         User userToDelete = userBean.findOrFail(username);
         String adminUsername = securityContext.getUserPrincipal().getName();
@@ -205,7 +206,6 @@ public class UserService {
         }
         
         userBean.remove(username);
-        // LOG REMOVIDO
         return Response.ok().entity("User deleted").build();
     }
 

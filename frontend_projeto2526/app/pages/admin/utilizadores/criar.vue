@@ -124,7 +124,7 @@
                       <option value="" disabled selected>Selecione...</option>
                       <option value="Colaborador">Colaborador</option>
                       <option value="Responsavel">Responsável</option>
-                      <option value="Administrator">Administrador</option>
+                      <option value="Administrador">Administrador</option>
                     </select>
                   </div>
                 </div>

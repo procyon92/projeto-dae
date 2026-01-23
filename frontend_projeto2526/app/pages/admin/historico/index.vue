@@ -126,20 +126,24 @@
           </table>
         </div>
       </div>
-      
-      <div class="card-footer bg-light border-top py-3" v-if="!pending && !error">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          
+
+      <div
+        class="card-footer bg-light border-top py-3"
+        v-if="!pending && !error"
+      >
+        <div
+          class="d-flex justify-content-between align-items-center flex-wrap gap-2"
+        >
           <small class="text-muted text-nowrap">
-            A mostrar <strong>{{ logs.length }}</strong> de <strong>{{ totalItems }}</strong> registos
+            A mostrar <strong>{{ logs.length }}</strong> de
+            <strong>{{ totalItems }}</strong> registos
           </small>
 
           <nav v-if="totalPages > 1" aria-label="Navegação de histórico">
             <ul class="pagination pagination-sm mb-0">
-              
               <li class="page-item" :class="{ disabled: currentPage === 1 }">
-                <button 
-                  class="page-link" 
+                <button
+                  class="page-link"
                   @click="changePage(currentPage - 1)"
                   aria-label="Anterior"
                 >
@@ -147,10 +151,10 @@
                 </button>
               </li>
 
-              <li 
-                v-for="p in visiblePages" 
-                :key="p" 
-                class="page-item" 
+              <li
+                v-for="p in visiblePages"
+                :key="p"
+                class="page-item"
                 :class="{ active: p === currentPage }"
               >
                 <button class="page-link" @click="changePage(p)">
@@ -158,21 +162,22 @@
                 </button>
               </li>
 
-              <li class="page-item" :class="{ disabled: currentPage === totalPages }">
-                <button 
-                  class="page-link" 
+              <li
+                class="page-item"
+                :class="{ disabled: currentPage === totalPages }"
+              >
+                <button
+                  class="page-link"
                   @click="changePage(currentPage + 1)"
                   aria-label="Próximo"
                 >
                   <i class="bi bi-chevron-right"></i>
                 </button>
               </li>
-
             </ul>
           </nav>
         </div>
       </div>
-
     </div>
   </div>
 </template>
@@ -196,8 +201,9 @@ const page = ref(1);
 const limit = ref(20); // Logs merecem listas maiores
 
 // --- FETCH COM REATIVIDADE AUTOMÁTICA ---
+// --- FETCH PROTEGIDO ---
 const {
-  data: response, // Recebe o DTO completo
+  data: response,
   pending,
   error,
   refresh,
@@ -205,13 +211,15 @@ const {
   headers: {
     Authorization: `Bearer ${authStore.token}`,
   },
-  // O Nuxt refaz o pedido se 'page' ou 'limit' mudarem
   query: {
     page: page,
-    limit: limit
+    limit: limit,
   },
+  // CRÍTICO: O pedido só é disparado se esta condição for verdadeira
+  immediate: authStore.isAdmin,
+  // Se não for admin, o pedido nem chega a sair do browser
+  watch: [page],
   key: "global-history",
-  watch: [page] // Forçar observação explícita
 });
 
 // --- COMPUTED PROPERTIES (Extrair dados do DTO) ---
@@ -234,7 +242,7 @@ const visiblePages = computed(() => {
   const current = currentPage.value;
   const total = totalPages.value;
   const delta = 2; // Quantas páginas mostrar antes e depois da atual
-  
+
   let start = Math.max(1, current - delta);
   let end = Math.min(total, current + delta);
 
@@ -252,7 +260,7 @@ function changePage(newPage) {
     page.value = newPage;
     // Scroll para o topo para melhor UX
     if (process.client) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
 }
