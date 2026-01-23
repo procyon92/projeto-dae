@@ -7,10 +7,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.*;
 import org.hibernate.Hibernate;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PublicacaoDetailDTO;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Tag;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.TipoPublicacao;
-import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.User;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.*;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -30,7 +27,7 @@ public class PublicacaoBean {
 
     // Criar uma nova publicação
     // EP13: Criar uma nova publicação com associação automática do autor
-    public void create(String titulo, String dataStr, TipoPublicacao tipo, String resumo, List<String> palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
+    public Publicacao create(String titulo, String dataStr, TipoPublicacao tipo, String resumo, List<String> palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
 
         // 1. Converter a String para LocalDate
         LocalDate data = LocalDate.parse(dataStr);
@@ -51,10 +48,13 @@ public class PublicacaoBean {
         publicacao.getAutores().add(autor);
 
         em.persist(publicacao);
+        em.flush();
 
         // --- HISTÓRICO: REGISTAR UPLOAD ---
         // Passamos 'publicacao' como 4º argumento para ligar o log ao documento
         activityLogBean.create(autor, "UPLOAD", "Submeteu a publicação: " + titulo, publicacao);
+
+        return publicacao;
     }
 
     // Procurar por ID
@@ -74,6 +74,8 @@ public class PublicacaoBean {
         return publicacao;
     }
 
+    // No PublicacaoBean.java
+
     public void delete(Long id, String usernameLogado, String roleLogado) throws SecurityException {
         Publicacao publicacao = em.find(Publicacao.class, id);
 
@@ -81,40 +83,59 @@ public class PublicacaoBean {
             throw new EntityNotFoundException("Publicação não encontrada.");
         }
 
-        // 1. Verificar se o utilizador é um dos autores
+        // 1. VERIFICAÇÃO DE SEGURANÇA
         boolean isAutor = publicacao.getAutores().stream()
                 .anyMatch(a -> a.getUsername().equals(usernameLogado));
 
-        // 2. Verificar se tem papel de gestão
         boolean isGestor = "Administrador".equalsIgnoreCase(roleLogado) ||
                 "Responsavel".equalsIgnoreCase(roleLogado);
 
-        // 3. REGRA: Só apaga se for Autor OU se for Administrador/Responsável
         if (!isAutor && !isGestor) {
             throw new SecurityException("Não tem permissões para remover esta publicação.");
         }
 
-        // --- PREPARAÇÃO DO LOG (Antes de apagar) ---
-        // Guardamos o título para que fique no histórico, já que o objeto vai desaparecer
+        // 2. GUARDAR DADOS PARA O LOG FINAL (Antes de destruir o objeto)
         String tituloPublicacao = publicacao.getTitulo();
-        
-        // Precisamos do objeto User de quem está a apagar (para o log)
         User userQueApagou = em.find(User.class, usernameLogado);
 
-        // 4. Limpeza de relações para evitar erro 500 de integridade
+        // 3. LIMPEZA DE FICHEIROS FÍSICOS (Evita lixo no disco)
+        if (publicacao.getDocumentos() != null) {
+            for (Documento doc : publicacao.getDocumentos()) {
+                try {
+                    if (doc.getFilepath() != null) {
+                        java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get(doc.getFilepath()));
+                    }
+                } catch (Exception e) {
+                    System.err.println("Aviso: Falha ao apagar ficheiro físico: " + doc.getFilepath());
+                }
+            }
+        }
+
+        // 4. LIMPEZA DE RELAÇÕES (CRÍTICO PARA EVITAR ERROS DE SQL)
+        // A. Limpar Tags (ManyToMany)
         publicacao.getTags().clear();
 
+        // B. Limpar Logs de Atividade ANTIGOS associados a esta publicação
+        // Se não fizermos isto, a BD recusa apagar a publicação por causa da Foreign Key
+        try {
+            em.createQuery("DELETE FROM ActivityLog a WHERE a.publicacao.id = :pid")
+                    .setParameter("pid", id)
+                    .executeUpdate();
+        } catch (Exception e) {
+            System.out.println("Nota: Nenhum log antigo para limpar ou erro ignorável.");
+        }
+
+        // 5. APAGAR A PUBLICAÇÃO (Agora já é seguro)
         em.remove(publicacao);
-        
-        // --- HISTÓRICO: REGISTAR REMOÇÃO ---
+        em.flush(); // Garante que a remoção ocorre já
+
+        // 6. CRIAR O LOG DE "REMOÇÃO" (Sem apontar para a Publicação, pois ela já não existe)
         if (userQueApagou != null) {
-            // Usamos o método create SEM o objeto Publicacao (porque ele deixou de existir)
-            // Mas incluímos o título na descrição para sabermos o que foi apagado.
             activityLogBean.create(
-                userQueApagou, 
-                "REMOCAO", 
-                "Apagou a publicação: " + tituloPublicacao, 
-                null // Passamos null explicitamente porque a FK não pode existir
+                    userQueApagou,
+                    "REMOCAO",
+                    "Apagou a publicação permanentemente: " + tituloPublicacao,
+                    null // null porque a publicação deixou de existir
             );
         }
     }
