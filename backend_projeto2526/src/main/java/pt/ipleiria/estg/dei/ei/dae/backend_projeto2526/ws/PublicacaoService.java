@@ -66,16 +66,28 @@ public class PublicacaoService {
             throw new MyEntityNotFoundException("Publicação não encontrada");
         }
 
+        // 1. Instancia o DTO
         PublicacaoDetailDTO detailDTO = new PublicacaoDetailDTO(
                 p.getId(), p.getTitulo(), p.getDataPublicacao().toString(),
                 p.getTipo(), p.isConfidencial(), p.getComentarios().size(),
                 p.getMediaRatings(), p.getVersion(), p.getResumo(), p.getPalavrasChave(), p.getAreaCientifica()
         );
 
+        // 2. Preenche os dados extra
         detailDTO.setAutores(p.getAutores().stream().map(a -> a.getUsername()).collect(Collectors.toList()));
         detailDTO.setTags(p.getTags().stream().map(t -> t.getNome()).collect(Collectors.toList()));
-        detailDTO.setComentarios(p.getComentarios().stream().map(c -> c.getTexto()).collect(Collectors.toList()));
 
+        // --- A ALTERAÇÃO ESTÁ AQUI ---
+        // Antes estava: .map(c -> c.getTexto())
+        // Agora fica:   .map(c -> c.toDTO())
+        detailDTO.setComentarios(
+                p.getComentarios().stream()
+                        .map(c -> c.toDTO())
+                        .collect(Collectors.toList())
+        );
+        // -----------------------------
+
+        // 3. Lógica do Rating (mantém-se igual)
         int meuRating = 0;
         if (p.getRatings() != null) {
             meuRating = p.getRatings().stream()
@@ -86,6 +98,7 @@ public class PublicacaoService {
         }
         detailDTO.setRatingUtilizador(meuRating);
 
+        // 4. Documentos (mantém-se igual)
         if (p.getDocumentos() != null && !p.getDocumentos().isEmpty()) {
             var docsDTO = p.getDocumentos().stream()
                     .map(doc -> new pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.DocumentoDTO(
