@@ -451,29 +451,36 @@
                   </button>
                 </div>
               </div>
-              <div v-for="(com, idx) in comentariosPaginados" :key="idx" class="d-flex mb-3">
-                <div class="me-3 position-relative">
-                  <img v-if="com.hasFoto"
-                       :src="`${config.public.apiBase}/utilizadores/${com.username}/foto?v=${Date.now()}`"
-                       @error="com.hasFoto = false"
-                       class="rounded-circle border shadow-sm object-fit-cover avatar-img"
-                       style="width: 40px; height: 40px; min-width: 40px;"
-                       alt="Author">
-                  <div v-else
-                       class="bg-info bg-opacity-25 text-info-emphasis border border-white rounded-circle d-flex align-items-center justify-content-center shadow-sm fw-bold"
-                       style="width: 40px; height: 40px; min-width: 40px; font-size: 1.1rem;"
-                       :title="com.username">
-                    {{ com.username ? com.username.charAt(0).toUpperCase() : '?' }}
-                  </div>
-                </div>
-                <div class="bg-light p-3 rounded-4 w-100 shadow-sm border">
-                  <div class="d-flex justify-content-between align-items-center mb-1">
+              <div v-for="(com, idx) in comentariosPaginados" :key="idx" class="d-flex mb-3"
+                   :class="{ 'opacity-50': !com.visibilidade }"> <div class="me-3 position-relative">
+              </div>
+
+                <div class="bg-light p-3 rounded-4 w-100 shadow-sm border"
+                     :class="{ 'border-warning': !com.visibilidade }"> <div class="d-flex justify-content-between align-items-center mb-1">
+                  <div>
                     <strong class="text-dark small">{{ com.username }}</strong>
+                    <span v-if="!com.visibilidade" class="badge bg-warning text-dark ms-2 small" style="font-size: 0.6rem;">
+                       OCULTO PARA COLABORADORES
+                    </span>
+                  </div>
+
+                  <div class="d-flex align-items-center gap-2">
                     <small class="text-muted" style="font-size: 0.75rem;">
                       {{ com.data ? new Date(com.data).toLocaleString('pt-PT') : '' }}
                     </small>
+
+                    <button v-if="authStore.isAdmin || authStore.isResponsavel"
+                            @click="toggleVisibilidadeComentario(com)"
+                            class="btn btn-sm btn-link p-0 text-primary"
+                            :title="com.visibilidade ? 'Ocultar Comentário' : 'Mostrar Comentário'">
+                      <i class="bi fs-5" :class="com.visibilidade ? 'bi-eye-fill' : 'bi-eye-slash-fill text-danger'"></i>
+                    </button>
                   </div>
-                  <p class="mb-0 small text-secondary">{{ com.texto }}</p>
+                </div>
+
+                  <p class="mb-0 small text-secondary" :class="{ 'fst-italic': !com.visibilidade }">
+                    {{ com.texto }}
+                  </p>
                 </div>
               </div>
               <div v-if="totalPages > 1" class="d-flex justify-content-center align-items-center gap-3 mt-4">
@@ -593,14 +600,17 @@ const ratingSelecionado = ref(0);
 const ratingLoading = ref(false);
 
 // Fetch de Dados (Bundling DTOs - Ficha 5)
-const { data: publicacao, pending, error, refresh } = await useFetch(
+const { data: publicacao, refresh } = await useFetch(
     `${config.public.apiBase}/publicacoes/${publicacaoId}`,
     {
       headers: { Authorization: `Bearer ${authStore.token}` },
-      // ADICIONA ESTA PARTE:
       transform: (data) => {
         if (data.comentarios) {
-          data.comentarios = data.comentarios.map(c => ({ ...c, hasFoto: true }));
+          data.comentarios = data.comentarios.map(c => ({
+            ...c,
+            // Garante que a propriedade é reativa desde o início
+            visibilidade: c.visibilidade ?? true
+          }));
         }
         return data;
       }
@@ -779,6 +789,30 @@ function handleFileSelect(event) {
   selectedFile.value = event.target.files[0];
 }
 
+async function toggleVisibilidadeComentario(comentario) {
+  try {
+    const novaVisibilidade = !comentario.visibilidade;
+
+    // 1. Chamada à API
+    await $fetch(`${config.public.apiBase}/publicacoes/${publicacaoId}/comentarios/${comentario.id}/visibilidade`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.token}`
+      },
+      body: { visibilidade: novaVisibilidade }
+    });
+
+    // 2. ATUALIZAÇÃO EM TEMPO REAL:
+    comentario.visibilidade = novaVisibilidade;
+    refresh();
+
+  } catch (err) {
+    alert("Erro ao alterar a visibilidade.");
+    console.error(err);
+  }
+}
+
 async function uploadFile() {
   if (!selectedFile.value) return;
   uploading.value = true;
@@ -861,9 +895,17 @@ const currentPage = ref(1);
 // Computed para filtrar os comentários da página atual
 const comentariosPaginados = computed(() => {
   if (!publicacao.value || !publicacao.value.comentarios) return [];
+
+  // 1. Criamos uma cópia para não alterar o array original diretamente (.slice())
+  // 2. Ordenamos por data descendente (mais recente primeiro)
+  const ordenados = [...publicacao.value.comentarios].sort((a, b) => {
+    return new Date(b.data_criacao || b.data) - new Date(a.data_criacao || a.data);
+  });
+
+  // 3. Aplicamos a paginação sobre a lista já ordenada
   const start = (currentPage.value - 1) * itemsPerPage;
   const end = start + itemsPerPage;
-  return publicacao.value.comentarios.slice(start, end);
+  return ordenados.slice(start, end);
 });
 
 // Computed para saber o total de páginas
