@@ -1,6 +1,6 @@
 <template>
   <div class="container mt-5 mb-5">
-    
+
     <transition name="fade">
       <div v-if="message" :class="`alert alert-${messageType} alert-dismissible fade show shadow-sm mb-4`"
            role="alert">
@@ -23,20 +23,15 @@
               <i class="bi bi-tags-fill fs-5"></i>
             </div>
             <div>
-              <h5 class="mb-0 fw-bold">Gestão de Tags</h5>
-              <small class="text-white-50">Configuração do Sistema</small>
+              <h5 class="mb-0 fw-bold">Catálogo de Tags</h5>
+              <small class="text-white-50">Gere as tuas subscrições</small>
             </div>
           </div>
 
           <div v-if="canManageTags" class="col-md-6 mt-3 mt-md-0">
             <form @submit.prevent="createTag" class="d-flex gap-2 justify-content-md-end">
-              <input
-                  v-model="newTagName"
-                  type="text"
-                  class="form-control form-control-sm w-auto"
-                  placeholder="Nome da nova tag..."
-                  required
-              />
+              <input v-model="newTagName" type="text" class="form-control form-control-sm w-auto"
+                     placeholder="Nome da nova tag..." required />
               <button type="submit" class="btn btn-light btn-sm text-primary fw-bold shadow-sm px-3">
                 <i class="bi bi-plus-lg"></i> Criar
               </button>
@@ -46,43 +41,44 @@
       </div>
 
       <div class="card-body p-0">
-
         <div v-if="loading" class="text-center py-5">
           <div class="spinner-border text-primary mb-3" role="status"></div>
-          <p class="text-muted">A carregar catálogo de tags...</p>
+          <p class="text-muted">A carregar dados...</p>
         </div>
 
         <div v-else-if="tags.length === 0" class="text-center py-5">
-          <i class="bi bi-folder-x fs-1 text-muted opacity-50"></i>
-          <p class="text-muted mt-2">Não existem tags disponíveis.</p>
+          <p class="text-muted">Não existem tags no sistema.</p>
         </div>
 
         <div v-else class="table-responsive">
           <table class="table table-hover align-middle mb-0">
             <thead class="bg-light text-muted small text-uppercase">
             <tr>
-              <th class="ps-4" style="width: 50px;">ID</th>
-              <th>Nome</th>
-              <th v-if="canManageTags" class="text-end pe-4">Ações</th>
+              <th class="ps-4">Nome da Tag</th>
+              <th class="text-center">Notificações</th> <th v-if="canManageTags" class="text-end pe-4">Administração</th>
             </tr>
             </thead>
             <tbody class="border-top-0">
             <tr v-for="tag in tags" :key="tag.id">
               <td class="ps-4">
-                <span class="badge bg-light text-dark border">{{ tag.id }}</span>
+                <span class="fw-bold text-dark">{{ tag.nome }}</span>
               </td>
 
-              <td>
-                <div class="fw-bold text-dark">{{ tag.nome }}</div>
+              <td class="text-center">
+                <button
+                    @click="toggleSubscription(tag)"
+                    class="btn btn-sm rounded-pill transition-all"
+                    :class="isSubscribed(tag.id) ? 'btn-warning text-white' : 'btn-outline-secondary'"
+                >
+                  <i :class="isSubscribed(tag.id) ? 'bi bi-bell-fill' : 'bi bi-bell'"></i>
+                  {{ isSubscribed(tag.id) ? 'Subscrito' : 'Subscrever' }}
+                </button>
               </td>
 
               <td v-if="canManageTags" class="text-end pe-4">
-                <button
-                    @click="deleteTag(tag)"
-                    class="btn btn-outline-danger btn-sm rounded-pill"
-                    title="Remover Tag"
-                >
-                  <i class="bi bi-trash"></i> Remover
+                <button @click="deleteTag(tag)" class="btn btn-outline-danger btn-sm border-0"
+                        title="Apagar Tag">
+                  <i class="bi bi-trash"></i>
                 </button>
               </td>
             </tr>
@@ -90,127 +86,142 @@
           </table>
         </div>
       </div>
-
-      <div class="card-footer bg-light border-top text-end py-2">
-        <small class="text-muted">Total: <strong>{{ tags.length }}</strong> tags registadas</small>
-      </div>
-
     </div>
   </div>
 </template>
 
 <script setup>
 import { useAuthStore } from "~/stores/auth-store";
-import { storeToRefs } from "pinia"; // IMPORTANTE: Falta muitas vezes este import!
+import { storeToRefs } from "pinia";
 
 const authStore = useAuthStore();
-// Usar storeToRefs garante que se o user mudar (login/logout), a variável atualiza
 const { user } = storeToRefs(authStore);
-
 const config = useRuntimeConfig();
 const api = config.public.apiBase;
 
 const tags = ref([]);
+const mySubscribedTagIds = ref([]); // Lista de IDs que o user segue
 const newTagName = ref("");
 const loading = ref(true);
 const message = ref("");
 const messageType = ref("info");
 
-// --- SEGURANÇA ROBUSTA ---
+// --- PERMISSÕES ---
 const canManageTags = computed(() => {
-  // 1. Se não houver user, bloqueia
   if (!user.value) return false;
-
-  // 2. Normalizar a role para evitar problemas de "Admin" vs "admin" vs "ADMIN"
-  // Verifica se a propriedade existe. Se não for 'role', vê no JSON de debug qual é o nome certo (ex: 'groups', 'permissions')
   const role = String(user.value.role || '').toUpperCase();
-
-  console.log("Role do utilizador:", role); // Olha para a consola do browser (F12)
-
-  return role === 'ADMINISTRADOR' || role === 'RESPONSAVEL' || role === 'RESPONSÁVEL';
+  return role === 'ADMINISTRADOR' || role === 'RESPONSAVEL';
 });
 
-// --- READ (Listar) ---
-async function fetchTags() {
+// --- VERIFICAÇÃO AUXILIAR ---
+function isSubscribed(tagId) {
+  return mySubscribedTagIds.value.includes(tagId);
+}
+
+// --- LOAD DATA ---
+async function loadData() {
   loading.value = true;
   try {
-    const data = await $fetch(`${api}/tags`, {
+    // 1. Carregar Todas as Tags
+    const tagsData = await $fetch(`${api}/tags`, {
       headers: { Authorization: `Bearer ${authStore.token}` }
     });
-    tags.value = data;
+    tags.value = tagsData;
+
+    // 2. Carregar o Perfil do User (Para saber as subscrições)
+    // O username vem do AuthStore. Certifica-te que está lá.
+    if (user.value && user.value.username) {
+      const userData = await $fetch(`${api}/utilizadores/${user.value.username}`, {
+        headers: { Authorization: `Bearer ${authStore.token}` }
+      });
+
+      // Extrair apenas os IDs das tags subscritas para o array local
+      if (userData.subscribedTags) {
+        mySubscribedTagIds.value = userData.subscribedTags.map(t => t.id);
+      }
+    }
+
   } catch (e) {
-    showMessage("Erro ao carregar tags.", "danger");
+    console.error(e);
+    showMessage("Erro ao carregar dados.", "danger");
   } finally {
     loading.value = false;
   }
 }
 
-// --- CREATE (EP24) ---
-async function createTag() {
-  if (!newTagName.value.trim()) return;
+// --- AÇÃO DE SUBSCREVER/CANCELAR ---
+async function toggleSubscription(tag) {
+  const isSub = isSubscribed(tag.id);
+  const method = isSub ? 'DELETE' : 'POST'; // Se já segue, apaga. Se não, cria.
 
   try {
-    await $fetch(`${api}/tags`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${authStore.token}`
-      },
-      body: { nome: newTagName.value }
+    await $fetch(`${api}/utilizadores/subscricoes/${tag.id}`, {
+      method: method,
+      headers: { Authorization: `Bearer ${authStore.token}` }
     });
 
-    showMessage("Tag criada com sucesso!", "success");
-    newTagName.value = "";
-    fetchTags();
-
-  } catch (error) {
-    if (error.response && error.response.status === 409) {
-      showMessage("Já existe uma tag com esse nome!", "danger");
-    } else if (error.response && error.response.status === 403) {
-      showMessage("Não tens permissão para criar tags.", "danger");
+    // Atualizar UI localmente (Otimista)
+    if (isSub) {
+      mySubscribedTagIds.value = mySubscribedTagIds.value.filter(id => id !== tag.id);
+      showMessage(`Deixaste de seguir a tag "${tag.nome}".`, "success");
     } else {
-      showMessage("Erro ao criar tag.", "danger");
+      mySubscribedTagIds.value.push(tag.id);
+      showMessage(`Subscreveste a tag "${tag.nome}".`, "success");
     }
+
+  } catch (e) {
+    showMessage("Erro ao alterar subscrição.", "danger");
   }
 }
 
-// --- DELETE (EP26) ---
-async function deleteTag(tag) {
-  if (!confirm(`Tens a certeza que queres apagar a tag "${tag.nome}"?`)) return;
+// --- CREATE TAG ---
+async function createTag() {
+  if (!newTagName.value.trim()) return;
+  try {
+    await $fetch(`${api}/tags`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authStore.token}` },
+      body: { nome: newTagName.value }
+    });
+    showMessage("Tag criada com sucesso!", "success");
+    newTagName.value = "";
+    loadData(); // Recarrega tudo
+  } catch (error) {
+    if (error.response && error.response.status === 409) showMessage("Tag já existe!", "danger");
+    else showMessage("Erro ao criar tag.", "danger");
+  }
+}
 
+// --- DELETE TAG ---
+async function deleteTag(tag) {
+  if (!confirm(`Apagar tag "${tag.nome}"?`)) return;
   try {
     await $fetch(`${api}/tags/${tag.id}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${authStore.token}` }
     });
-
-    showMessage("Tag removida com sucesso!", "success");
-    fetchTags();
-
+    showMessage("Tag removida.", "success");
+    loadData();
   } catch (error) {
-    if (error.response && error.response.status === 409) {
-      showMessage("Não é possível apagar: A tag está em uso numa publicação!", "danger");
-    } else if (error.response && error.response.status === 403) {
-      showMessage("Não tens permissão para apagar tags.", "danger");
-    } else {
-      showMessage("Erro ao remover tag.", "danger");
-    }
+    if (error.response && error.response.status === 409) showMessage("Tag em uso! Não pode ser apagada.", "danger");
+    else showMessage("Erro ao remover tag.", "danger");
   }
 }
 
 function showMessage(msg, type) {
   message.value = msg;
   messageType.value = type;
-  setTimeout(() => message.value = "", 5000);
+  setTimeout(() => message.value = "", 4000);
 }
 
 onMounted(() => {
-  fetchTags();
+  loadData();
 });
 </script>
 
 <style scoped>
-.fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
-.table-hover tbody tr:hover { background-color: rgba(0, 0, 0, 0.02); }
+.transition-all { transition: all 0.3s ease; }
+.btn-warning { background-color: #ffc107; border: none; }
+.btn-warning:hover { background-color: #e0a800; transform: scale(1.05); }
+.table-hover tbody tr:hover { background-color: rgba(0,0,0,0.015); }
 </style>

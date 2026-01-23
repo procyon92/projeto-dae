@@ -86,9 +86,10 @@ public class UserService {
             return Response.status(Response.Status.FORBIDDEN).entity("Acesso negado").build();
         }
 
-        User user = userBean.findOrFail(username);
+        User user = userBean.findWithSubscriptions(username);
         return Response.ok(UserDTO.from(user)).build();
     }
+
 
     // --- ENDPOINTS DE LEITURA DE HISTÓRICO (Mantidos) ---
 
@@ -186,7 +187,10 @@ public class UserService {
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
     public Response getMyProfile() throws MyEntityNotFoundException {
         String username = securityContext.getUserPrincipal().getName();
-        User user = userBean.findOrFail(username);
+        User user = userBean.findWithSubscriptions(username);
+        if (user == null) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
         return Response.ok(UserDTO.from(user)).build();
     }
 
@@ -306,6 +310,26 @@ public class UserService {
 
         userBean.changeRole(username, dto.getRole());
         // LOG REMOVIDO
+        return Response.ok().build();
+    }
+
+    @POST
+    @Path("/subscricoes/{tagId}")
+    @Authenticated
+    @Consumes(MediaType.WILDCARD)
+    public Response subscribe(@PathParam("tagId") int tagId) throws MyEntityNotFoundException {
+        String username = securityContext.getUserPrincipal().getName();
+        userBean.subscribeTag(username, tagId);
+        return Response.ok().build();
+    }
+
+    @DELETE
+    @Path("/subscricoes/{tagId}")
+    @Authenticated
+    @Consumes(MediaType.WILDCARD)
+    public Response unsubscribe(@PathParam("tagId") int tagId) throws MyEntityNotFoundException {
+        String username = securityContext.getUserPrincipal().getName();
+        userBean.unsubscribeTag(username, tagId);
         return Response.ok().build();
     }
     

@@ -1,6 +1,7 @@
 package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs;
 
 import jakarta.annotation.Resource;
+import jakarta.ejb.EJB;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
@@ -26,6 +27,9 @@ public class PublicacaoBean {
     @Inject
     private ActivityLogBean activityLogBean;
 
+    @EJB
+    private EmailBean emailBean;
+
     public Publicacao create(String titulo, String dataStr, TipoPublicacao tipo, String resumo, List<String> palavrasChave, boolean confidencial, String usernameLogado, String areaCientifica) {
         LocalDate data = LocalDate.parse(dataStr);
 
@@ -43,6 +47,7 @@ public class PublicacaoBean {
 
         em.persist(publicacao);
         em.flush();
+        sendNotifications(publicacao, "Nova Publicação Criada");
 
         activityLogBean.create(autor, "UPLOAD", "Submeteu a publicação: " + titulo, publicacao);
 
@@ -105,6 +110,7 @@ public class PublicacaoBean {
         // 4. Apagar Publicação
         em.remove(publicacao);
         em.flush();
+        sendNotifications(publicacao, "Publicacao Removida");
 
         // 5. Log Final (sem FK)
         if (userQueApagou != null) {
@@ -179,6 +185,7 @@ public class PublicacaoBean {
         Publicacao p = em.find(Publicacao.class, id);
         if (p != null) {
             p.setConfidencial(confidencial);
+            sendNotifications(p, "Publicacao com Visibilidade Alterada");
         }
     }
 
@@ -346,6 +353,7 @@ public class PublicacaoBean {
 
         em.merge(p);
         em.flush();
+        sendNotifications(p, "Publicação Editada");
 
         User editor = em.find(User.class, usernameLogado);
         if (editor != null) {
@@ -376,6 +384,44 @@ public class PublicacaoBean {
             Rating novoRating = new Rating(valor, u, p);
             p.getRatings().add(novoRating);
             em.persist(novoRating);
+        }
+    }
+
+    private void sendNotifications(Publicacao publicacao, String evento) {
+        // AJUSTE ISTO: O endereço base do teu Frontend Nuxt
+        final String FRONTEND_BASE_URL = "http://localhost:3000/publicacoes/";
+
+        // Loop pelas tags da publicação
+        for (Tag tag : publicacao.getTags()) {
+
+            // Loop pelos subscritores dessa tag
+            for (User subscriber : tag.getUsers()) {
+
+                // --- INÍCIO DA CONSTRUÇÃO DO EMAIL ---
+                String subject = String.format("[DAE] Notificação: %s (Tag: %s)", evento, tag.getNome());
+
+                // Criar o Link Direto: ex: http://localhost:3000/publicacoes/15
+                String linkDireto = FRONTEND_BASE_URL + publicacao.getId();
+
+                StringBuilder body = new StringBuilder();
+                body.append("Olá ").append(subscriber.getName()).append(",\n\n");
+
+                body.append("A seguinte publicação sofreu alterações recentes:\n");
+                body.append("--------------------------------------------------\n");
+                body.append("Título:   ").append(publicacao.getTitulo()).append("\n");
+                body.append("Tag:      ").append(tag.getNome()).append("\n");
+                body.append("Evento:   ").append(evento).append("\n");
+                body.append("--------------------------------------------------\n\n");
+
+                body.append("Clica no link abaixo para veres os detalhes:\n");
+                body.append(linkDireto).append("\n\n"); // <--- O LINK AQUI
+
+                body.append("Cumprimentos,\nEquipa de Gestão de Publicações");
+                // --- FIM DA CONSTRUÇÃO ---
+
+                // Envia o email
+                emailBean.send(subscriber.getEmail(), subject, body.toString());
+            }
         }
     }
 }

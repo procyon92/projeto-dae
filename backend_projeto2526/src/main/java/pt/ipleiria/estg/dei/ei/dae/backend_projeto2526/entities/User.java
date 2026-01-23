@@ -4,7 +4,9 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
 
 @Entity
@@ -54,6 +56,9 @@ public abstract class User implements Serializable {
     @Version
     private long version;
 
+    @ManyToMany(mappedBy = "users") // "users" é o nome da lista na entidade Tag
+    private List<Tag> subscribedTags = new ArrayList<>();
+
     public User() {
     }
 
@@ -63,6 +68,7 @@ public abstract class User implements Serializable {
         this.name = name;
         this.email = email;
         this.active = true;
+        this.subscribedTags = new ArrayList<>();
     }
 
     // --- Getters e Setters Existentes ---
@@ -131,6 +137,28 @@ public abstract class User implements Serializable {
 
     public void setResetTokenExpiry(Date resetTokenExpiry) {
         this.resetTokenExpiry = resetTokenExpiry;
+    }
+
+    public List<Tag> getSubscribedTags() {
+        return subscribedTags;
+    }
+
+    public void setSubscribedTags(List<Tag> subscribedTags) {
+        this.subscribedTags = subscribedTags;
+    }
+
+    public void addSubscribedTag(Tag tag) {
+        if (!subscribedTags.contains(tag)) {
+            subscribedTags.add(tag);
+            tag.getUsers().add(this); // Mantém coerência bidirecional em memória
+        }
+    }
+
+    public void removeSubscribedTag(Tag tag) {
+        if (subscribedTags.contains(tag)) {
+            subscribedTags.remove(tag);
+            tag.getUsers().remove(this);
+        }
     }
 
     // --- Getters e Setters para Foto de Perfil ---
