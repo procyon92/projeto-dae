@@ -49,7 +49,7 @@ public class TagService {
     @DELETE
     @Path("{id}")
     @RolesAllowed({"Administrador", "Responsavel"})
-    public Response deleteTag(@PathParam("id") int id) throws MyConstraintViolationException, MyEntityNotFoundException, MyEntityExistsException {
+    public Response deleteTag(@PathParam("id") int id) throws MyConstraintViolationException, MyEntityNotFoundException {
         tagBean.delete(id);
         return Response.status(Response.Status.NO_CONTENT).build();
     }

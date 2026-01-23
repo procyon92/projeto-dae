@@ -88,9 +88,6 @@ public class PublicacaoService {
         // -----------------------------
 
         // 3. Lógica do Rating (mantém-se igual)
-        var logs = activityLogBean.getPublicacaoLogs(id, 1, 50);
-        detailDTO.setLogs(ActivityLogDTO.from(logs));
-
         int meuRating = 0;
         if (p.getRatings() != null) {
             meuRating = p.getRatings().stream()
@@ -246,11 +243,11 @@ public class PublicacaoService {
 
     @GET
     @Path("pesquisa")
-    public Response pesquisaAvancada(@QueryParam("ano") Integer ano, @QueryParam("autor") String autor, @QueryParam("titulo") String titulo, @QueryParam("areaCientifica") String areaCientifica) {
+    public Response pesquisaAvancada(@QueryParam("ano") Integer ano, @QueryParam("autor") String autor, @QueryParam("titulo") String titulo) {
         String username = securityContext.getUserPrincipal().getName();
         String role = securityContext.isUserInRole("Administrador") ? "Administrador" :
                 securityContext.isUserInRole("Responsavel") ? "Responsavel" : "Colaborador";
-        List<Publicacao> resultados = publicacaoBean.pesquisaAvancadaJPQL(ano, autor, titulo, areaCientifica, username, role);
+        List<Publicacao> resultados = publicacaoBean.pesquisaAvancadaJPQL(ano, autor, titulo, username, role);
         List<PublicacaoDTO> dtos = resultados.stream().map(Publicacao::toDTO).collect(Collectors.toList());
         return Response.ok(dtos).build();
     }
