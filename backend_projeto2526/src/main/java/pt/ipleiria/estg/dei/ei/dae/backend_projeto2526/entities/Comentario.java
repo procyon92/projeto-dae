@@ -2,6 +2,7 @@ package pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ComentarioDTO;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -90,4 +91,15 @@ public class Comentario extends Versionable implements Serializable {
     }
 
     //endregion
+
+    public ComentarioDTO toDTO() {
+        return new ComentarioDTO(
+                this.id,
+                this.texto,
+                this.data_criacao,
+                this.visibilidade,
+                this.user.getUsername(), // <--- Importante: garantir que isto está aqui
+                this.publicacao.getId()
+        );
+    }
 }
