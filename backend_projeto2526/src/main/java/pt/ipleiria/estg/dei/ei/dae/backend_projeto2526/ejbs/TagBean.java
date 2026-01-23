@@ -79,17 +79,18 @@ public class TagBean {
     //endregion
 
     //region Delete an existing Tag
-    public void delete(int id) throws MyEntityNotFoundException, MyConstraintViolationException {
+    public void delete (int id) throws MyEntityNotFoundException, MyConstraintViolationException, MyEntityExistsException {
         Tag tag = this.findById(id);
         if(tag == null){
             throw new MyEntityNotFoundException("Tag with id '"+ id + "' not found");
         }
-        if(tag.getPublicacoes().isEmpty()){
-            try{
-                em.remove(tag);
-            }catch(ConstraintViolationException e){
-                throw new MyConstraintViolationException(e);
-            }
+        if(!tag.getPublicacoes().isEmpty()){
+            throw new MyEntityExistsException("A tag não pode ser removida pois está a ser utilizada por publicações.");
+        }
+        try{
+            em.remove(tag);
+        }catch(ConstraintViolationException e){
+            throw new MyConstraintViolationException(e);
         }
     }
     //endregion
