@@ -180,7 +180,7 @@ public class PublicacaoBean {
         }
     }
 
-    public List<Publicacao> pesquisaAvancadaJPQL(Integer ano, String autor, String titulo, String username, String role) {
+    public List<Publicacao> pesquisaAvancadaJPQL(Integer ano, String autor, String titulo, String areaCientifica, String username, String role) {
         boolean isGestor = "Administrador".equalsIgnoreCase(role) || "Responsavel".equalsIgnoreCase(role);
 
         StringBuilder jpql = new StringBuilder("SELECT DISTINCT p FROM Publicacao p LEFT JOIN FETCH p.autores WHERE 1=1");
@@ -188,6 +188,8 @@ public class PublicacaoBean {
         if (ano != null) jpql.append(" AND p.dataPublicacao BETWEEN :inicioAno AND :fimAno");
         if (autor != null && !autor.isBlank()) jpql.append(" AND EXISTS (SELECT a FROM p.autores a WHERE LOWER(a.username) LIKE :autor)");
         if (titulo != null && !titulo.isBlank()) jpql.append(" AND LOWER(p.titulo) LIKE :titulo");
+        if (areaCientifica != null && !areaCientifica.isBlank()) jpql.append(" AND LOWER(p.areaCientifica) LIKE :areaCientifica");
+
 
         if (!isGestor) {
             jpql.append(" AND (p.confidencial = false OR EXISTS (SELECT a FROM p.autores a WHERE a.username = :username))");
@@ -202,6 +204,7 @@ public class PublicacaoBean {
         }
         if (autor != null && !autor.isBlank()) query.setParameter("autor", "%" + autor.toLowerCase() + "%");
         if (titulo != null && !titulo.isBlank()) query.setParameter("titulo", "%" + titulo.toLowerCase() + "%");
+        if (areaCientifica != null && !areaCientifica.isBlank()) query.setParameter("areaCientifica", "%" + areaCientifica.toLowerCase() + "%");
         if (!isGestor) query.setParameter("username", username);
 
         List<Publicacao> results = query.getResultList();
