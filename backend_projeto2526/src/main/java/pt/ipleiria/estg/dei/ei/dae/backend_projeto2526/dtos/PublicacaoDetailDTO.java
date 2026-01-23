@@ -10,15 +10,17 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
     private String resumo;
     private int ratingUtilizador;
     private List<String> palavrasChave;
-    private List<String> tags; // Faltava este!
-    private List<String> comentarios; // Faltava este!
+    private List<String> tags;
+    private List<String> comentarios;
     private List<DocumentoDTO> documentos;
+    private List<ActivityLogDTO> logs; // Adicionado para o histórico
 
     public PublicacaoDetailDTO() {
         super();
         this.palavrasChave = new ArrayList<>();
         this.tags = new ArrayList<>();
         this.comentarios = new ArrayList<>();
+        this.logs = new ArrayList<>(); // Inicialização
     }
 
     public PublicacaoDetailDTO(Long id, String titulo, String dataPublicacao, TipoPublicacao tipo, boolean confidencial, int numeroComentarios, double ratingMedia, int version, String resumo, List<String> palavrasChave, String areaCientifica) {
@@ -29,6 +31,7 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
         this.tags = new ArrayList<>();
         this.comentarios = new ArrayList<>();
         this.documentos = new ArrayList<>();
+        this.logs = new ArrayList<>(); // Inicialização
     }
 
     // Getters e Setters
@@ -44,4 +47,7 @@ public class PublicacaoDetailDTO extends PublicacaoDTO {
     public void setDocumentos(List<DocumentoDTO> documentos) { this.documentos = documentos; }
     public int getRatingUtilizador() { return ratingUtilizador; }
     public void setRatingUtilizador(int ratingUtilizador) { this.ratingUtilizador = ratingUtilizador; }
+    
+    public List<ActivityLogDTO> getLogs() { return logs; }
+    public void setLogs(List<ActivityLogDTO> logs) { this.logs = logs; }
 }
