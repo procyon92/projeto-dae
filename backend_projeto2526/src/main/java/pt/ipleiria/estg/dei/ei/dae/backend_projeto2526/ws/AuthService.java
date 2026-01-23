@@ -13,6 +13,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.EmailDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PasswordDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.ResetPasswordDTO;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.UserBean;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.AccountSuspendedException; // <--- IMPORT NOVO
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.TokenIssuer;
@@ -34,7 +35,10 @@ public class AuthService {
 
     @POST
     @Path("login")
-    public Response authenticate(@Valid AuthDTO authDTO) {
+    // AQUI ESTÁ A ALTERAÇÃO: Adicionamos 'throws AccountSuspendedException'
+    public Response authenticate(@Valid AuthDTO authDTO) throws AccountSuspendedException {
+        
+        // Agora o userBean pode lançar a exceção se a password estiver certa mas a conta inativa
         var user = userBean.authenticate(authDTO.getUsername(), authDTO.getPassword());
 
         if (user != null) {
@@ -43,37 +47,30 @@ public class AuthService {
             return Response.ok(new TokenWrapper(tokenString)).build();
         }
 
+        // Se chegou aqui, é porque o userBean retornou null (User não existe OU password errada)
         return Response.status(Response.Status.UNAUTHORIZED).build();
     }
 
-    // --- LOGICA DE RECUPERAÇÃO DE PASSWORD (NOVOS ENDPOINTS) ---
+    // --- LOGICA DE RECUPERAÇÃO DE PASSWORD (MANTIDA IGUAL) ---
 
-    // Passo 1: Pedir o email
     @POST
     @Path("forgot-password")
     public Response forgotPassword(@Valid EmailDTO dto) {
         try {
             userBean.sendPasswordResetToken(dto.getEmail());
         } catch (MyEntityNotFoundException e) {
-            // SEGURANÇA: Não devemos dizer "Email não encontrado" para evitar 
-            // que atacantes varram a nossa BD à procura de emails válidos.
-            // Apenas logamos o erro internamente.
             logger.warning("Tentativa de reset de password para email inexistente: " + dto.getEmail());
         } catch (Exception e) {
              logger.severe("Erro ao enviar email de recuperação: " + e.getMessage());
              return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity("Erro ao processar o pedido.").build();
+                     .entity("Erro ao processar o pedido.").build();
         }
-        
-        // Resposta genérica sempre
         return Response.ok().entity("Se o email existir, receberá instruções para recuperar a password.").build();
     }
 
-    // Passo 2: Definir a nova password com o token
     @POST
     @Path("reset-password")
     public Response resetPassword(@Valid ResetPasswordDTO dto) {
-        // 1. Validação de confirmação (Frontend valida, mas Backend DEVE validar também)
         if (!dto.getNewPassword().equals(dto.getConfirmationPassword())) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity("As passwords não coincidem.").build();
@@ -84,17 +81,12 @@ public class AuthService {
             return Response.ok().entity("Password alterada com sucesso. Pode fazer login agora.").build();
             
         } catch (MyEntityNotFoundException e) {
-            // Token não encontrado
             return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
         } catch (IllegalArgumentException e) {
-            // Token expirado
             return Response.status(Response.Status.BAD_REQUEST).entity(e.getMessage()).build();
         }
     }
 
-    // -----------------------------------------------------------
-
-    // EP03: Alterar Password (Autenticado - Mantido igual)
     @PATCH 
     @Path("password") 
     @Authenticated

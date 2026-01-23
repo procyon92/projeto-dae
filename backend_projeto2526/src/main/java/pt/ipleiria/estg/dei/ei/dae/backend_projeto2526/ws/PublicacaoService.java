@@ -18,6 +18,7 @@ import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.ejbs.PublicacaoBean;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.entities.Publicacao;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.exceptions.MyEntityNotFoundException;
 import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.security.Authenticated;
+import pt.ipleiria.estg.dei.ei.dae.backend_projeto2526.dtos.PaginatedDTO; // <--- Importante
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -101,18 +102,26 @@ public class PublicacaoService {
     @GET
     @Path("{id}/historico")
     @RolesAllowed({"Administrador", "Colaborador", "Responsavel"})
-    public Response getPublicacaoHistorico(@PathParam("id") long id) throws MyEntityNotFoundException {
+    public Response getPublicacaoHistorico(
+            @PathParam("id") long id,
+            @QueryParam("page") @DefaultValue("1") int page,
+            @QueryParam("limit") @DefaultValue("10") int limit) throws MyEntityNotFoundException {
+        
         // 1. Verificar se a publicação existe
         Publicacao p = publicacaoBean.find(id);
         if (p == null) {
             throw new MyEntityNotFoundException("Publicação não encontrada.");
         }
 
-        // 2. Buscar logs associados a esta publicação
-        var logs = activityLogBean.getPublicacaoLogs(id);
+        // 2. Obter totais para a paginação
+        long totalItems = activityLogBean.countPublicacaoLogs(id);
 
-        // 3. Retornar DTOs
-        return Response.ok(ActivityLogDTO.from(logs)).build();
+        // 3. Buscar logs paginados
+        var logs = activityLogBean.getPublicacaoLogs(id, page, limit);
+        var dtos = ActivityLogDTO.from(logs);
+
+        // 4. Retornar PaginatedDTO
+        return Response.ok(new PaginatedDTO<>(dtos, totalItems, page, limit)).build();
     }
     // ------------------------------------------------
 
