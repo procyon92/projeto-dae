@@ -88,7 +88,10 @@ public class DocumentoBean {
 
         // 4. Gravar na BD
         Documento documento = new Documento(filename, filePath.toString(), mimeType, publicacao);
+
+        // AQUI ESTÁ O SEGREDO
         publicacao.addDocument(documento);
+
         em.merge(publicacao);
     }
 

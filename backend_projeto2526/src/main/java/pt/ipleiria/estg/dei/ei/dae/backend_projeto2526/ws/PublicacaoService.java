@@ -199,7 +199,8 @@ public class PublicacaoService {
     public Response create(PublicacaoDetailDTO pDTO) {
         String username = securityContext.getUserPrincipal().getName();
 
-        publicacaoBean.create(
+        // 1. Chama o Bean e recebe o objeto COMPLETO
+        Publicacao novaPub = publicacaoBean.create(
                 pDTO.getTitulo(),
                 pDTO.getDataPublicacao(),
                 pDTO.getTipo(),
@@ -209,7 +210,12 @@ public class PublicacaoService {
                 username,
                 pDTO.getAreaCientifica()
         );
-        return Response.status(Response.Status.CREATED).build();
+
+        // 2. Tira o ID da nova publicação e mete no DTO
+        pDTO.setId(novaPub.getId());
+
+        // 3. Devolve o DTO ao cliente (IMPORTANTE: .entity(pDTO))
+        return Response.status(Response.Status.CREATED).entity(pDTO).build();
     }
 
     @DELETE
@@ -234,17 +240,32 @@ public class PublicacaoService {
     @RolesAllowed({"Colaborador", "Responsavel", "Administrador"})
     public Response adicionarAutor(@PathParam("id") Long id, @PathParam("username") String username) {
         try {
-            // Se quiseres validar permissões aqui (só admins ou autores atuais podem adicionar novos), podes adicionar lógica extra.
-
             publicacaoBean.associarAutor(id, username);
             return Response.ok().build();
 
         } catch (EntityNotFoundException e) {
-            return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
-        } catch (IllegalArgumentException e) {
-            return Response.status(Response.Status.CONFLICT).entity(e.getMessage()).build();
+            // Caso direto
+            return Response.status(Response.Status.NOT_FOUND)
+                    .entity("O utilizador '" + username + "' não existe.")
+                    .build();
+
         } catch (Exception e) {
-            return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+            // --- AQUI ESTÁ A CORREÇÃO ---
+            // Se for um EJB, o erro vem embrulhado em EJBException.
+            // Vamos verificar se a causa raiz foi "EntityNotFound"
+            if (e.getCause() instanceof EntityNotFoundException ||
+                    e.getMessage().contains("EntityNotFound")) {
+
+                return Response.status(Response.Status.NOT_FOUND)
+                        .entity("O utilizador '" + username + "' não existe.")
+                        .build();
+            }
+
+            // Caso seja outro erro qualquer (ex: erro de SQL)
+            e.printStackTrace(); // Log no servidor para tu veres
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
+                    .entity("Erro ao processar pedido: " + e.getMessage())
+                    .build();
         }
     }
 

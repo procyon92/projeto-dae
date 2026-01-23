@@ -110,7 +110,7 @@
                   <span v-if="addingAuthor" class="text-primary spinner-border spinner-border-sm"></span>
                 </label>
 
-                <div class="form-control d-flex flex-wrap align-items-center gap-2" style="min-height: 45px;">
+                <div class="form-control d-flex flex-wrap align-items-center gap-2" :class="{'border-danger': authorError}" style="min-height: 45px;">
                   <span v-for="(autor, index) in form.autores" :key="index" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-2">
                     <i class="bi bi-person-fill me-1"></i> {{ autor }}
                     <i @click="removerAutor(autor)" class="bi bi-x ms-2 cursor-pointer hover-danger" title="Remover autor" style="cursor:pointer"></i>
@@ -119,6 +119,7 @@
                   <input
                       v-model="newAuthorUsername"
                       @keydown.enter.prevent="adicionarAutor"
+                      @input="authorError = null"
                       type="text"
                       class="border-0 bg-transparent flex-grow-1"
                       placeholder="Adicionar username + Enter..."
@@ -126,6 +127,11 @@
                       :disabled="addingAuthor"
                   />
                 </div>
+
+                <div v-if="authorError" class="text-danger small mt-1 animate__animated animate__fadeIn">
+                  <i class="bi bi-exclamation-circle-fill me-1"></i> {{ authorError }}
+                </div>
+
                 <div class="form-text small">Escreva o username do utilizador e pressione Enter para adicionar.</div>
               </div>
 
@@ -224,6 +230,7 @@ const idParam = route.params.id;
 // Estados Globais
 const saving = ref(false);
 const errorMessage = ref(null);
+const authorError = ref(null); // <--- ESTADO DO ERRO DE AUTOR
 
 // Inputs Temporários
 const newKeyword = ref("");
@@ -257,7 +264,7 @@ const form = ref({
   confidencial: false,
   palavrasChave: [],
   tags: [],
-  autores: [], // <--- Lista de usernames
+  autores: [],
   version: 0
 });
 
@@ -279,22 +286,23 @@ watchEffect(() => {
       confidencial: p.confidencial,
       palavrasChave: [...p.palavrasChave],
       tags: [...p.tags],
-      autores: [...p.autores], // Carrega autores existentes
+      autores: [...p.autores],
       version: p.version
     };
   }
 });
-
-// ... (resto do código igual) ...
 
 // --- LÓGICA DE AUTORES CORRIGIDA ---
 async function adicionarAutor() {
   const username = newAuthorUsername.value.trim();
   if (!username) return;
 
+  // Limpa erros anteriores
+  authorError.value = null;
+
+  // Verificação local rápida
   if (form.value.autores.includes(username)) {
-    alert("Este utilizador já é autor.");
-    newAuthorUsername.value = "";
+    authorError.value = "Este utilizador já é autor desta publicação.";
     return;
   }
 
@@ -306,18 +314,26 @@ async function adicionarAutor() {
       headers: { Authorization: `Bearer ${authStore.token}` }
     });
 
-    // 2. CRUCIAL: Atualiza os dados do servidor para obter a NOVA VERSÃO
-    // O watchEffect lá em cima vai atualizar o formulário automaticamente
+    // 2. Atualiza a lista
     await refresh();
-
-    // Limpa o input
     newAuthorUsername.value = "";
 
   } catch (err) {
-    if (err.response?.status === 404) {
-      alert(`O utilizador "${username}" não existe.`);
+    console.error("Erro ao adicionar autor:", err); // <--- ABRE A CONSOLA (F12) PARA VER ISTO
+
+    if (err.response) {
+      // Tenta ler a mensagem de várias formas possíveis
+      // Às vezes vem em _data, outras vezes em data, ou data.message
+      const msg = err.response._data || err.response.data;
+
+      if (err.response.status === 404) {
+        // Se o Backend (Passo 1) funcionar, entra aqui
+        authorError.value = (typeof msg === 'string') ? msg : "Utilizador não encontrado.";
+      } else {
+        authorError.value = (typeof msg === 'string') ? msg : "Erro desconhecido do servidor.";
+      }
     } else {
-      alert("Erro ao adicionar autor: " + (err.data || "Erro desconhecido"));
+      authorError.value = "Erro de ligação. Verifique a internet.";
     }
   } finally {
     addingAuthor.value = false;
@@ -328,15 +344,11 @@ async function removerAutor(username) {
   if (!confirm(`Remover "${username}" dos autores?`)) return;
 
   try {
-    // 1. Chama o Backend
     await $fetch(`${config.public.apiBase}/publicacoes/${idParam}/autores/${username}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${authStore.token}` }
     });
-
-    // 2. CRUCIAL: Atualiza os dados do servidor para obter a NOVA VERSÃO
     await refresh();
-
   } catch (err) {
     alert(err.data?.message || "Erro ao remover autor.");
   }
